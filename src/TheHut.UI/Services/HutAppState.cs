@@ -48,7 +48,16 @@ public class HutAppState : IAsyncDisposable
         _js = js;
         _http = http;
         _kiosk = kiosk ?? new NoOpKioskModeService();
-        _store.OnStateChanged += NotifyChanged;
+        _store.OnStateChanged += OnStoreStateChanged;
+    }
+
+    private async void OnStoreStateChanged()
+    {
+        if (IsInitialized)
+        {
+            try { State = await _store.GetSnapshotAsync(); } catch { }
+        }
+        NotifyChanged();
     }
 
     public async Task InitializeAsync()
@@ -703,7 +712,7 @@ public class HutAppState : IAsyncDisposable
         _cts?.Cancel();
         _cts?.Dispose();
         _dotNetRef?.Dispose();
-        _store.OnStateChanged -= NotifyChanged;
+        _store.OnStateChanged -= OnStoreStateChanged;
         return ValueTask.CompletedTask;
     }
 }

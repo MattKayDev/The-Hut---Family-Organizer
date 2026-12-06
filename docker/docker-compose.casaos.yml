@@ -1,0 +1,58 @@
+name: the-hut-family-organizer
+services:
+  the-hut:
+    image: ghcr.io/mattkaydev/the-hut:latest
+    container_name: the-hut
+    restart: unless-stopped
+    ports:
+      - target: 8080
+        published: "8088"
+        protocol: tcp
+    environment:
+      - TZ=Europe/London
+      - THEHUT_DATA_DIR=/data
+    volumes:
+      - type: bind
+        source: /DATA/AppData/the-hut
+        target: /data
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    x-casaos:
+      envs:
+        - container: TZ
+          description:
+            en_us: Household Timezone (e.g. Europe/London)
+      ports:
+        - container: "8080"
+          description:
+            en_us: Web UI & API Port
+      volumes:
+        - container: /data
+          description:
+            en_us: Persistent SQLite database folder
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: the-hut-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --label-enable --cleanup --interval 300
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: the-hut
+  category: Productivity
+  tagline:
+    en_us: Open-source, tablet-first family organizer with live sync
+  description:
+    en_us: The Hut - Family Organizer replaces expensive wall calendars with a self-hosted, responsive Blazor dashboard featuring calendars, chores, kids mode, meal planning, smart home, and photo frames.
+  developer: MattKayDev
+  author: MattKayDev
+  port_map: "8088"
+  scheme: http
+  index: /
+  title:
+    en_us: The Hut - Family Organizer

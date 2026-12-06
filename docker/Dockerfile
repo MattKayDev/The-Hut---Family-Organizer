@@ -1,0 +1,29 @@
+# Multi-arch .NET 10 Dockerfile for The Hut - Family Organizer (AMD64 + ARM64 / Raspberry Pi / CasaOS)
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY TheHut.slnx ./
+COPY src/TheHut.Shared/TheHut.Shared.csproj src/TheHut.Shared/
+COPY src/TheHut.UI/TheHut.UI.csproj src/TheHut.UI/
+COPY src/TheHut.Client/TheHut.Client.csproj src/TheHut.Client/
+COPY src/TheHut.Server/TheHut.Server.csproj src/TheHut.Server/
+
+RUN dotnet restore src/TheHut.Server/TheHut.Server.csproj
+
+COPY src/TheHut.Shared/ src/TheHut.Shared/
+COPY src/TheHut.UI/ src/TheHut.UI/
+COPY src/TheHut.Client/ src/TheHut.Client/
+COPY src/TheHut.Server/ src/TheHut.Server/
+
+RUN dotnet publish src/TheHut.Server/TheHut.Server.csproj -c Release -o /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+
+ENV ASPNETCORE_URLS=http://+:8080
+ENV THEHUT_DATA_DIR=/data
+VOLUME ["/data"]
+EXPOSE 8080
+
+ENTRYPOINT ["dotnet", "TheHut.Server.dll"]
