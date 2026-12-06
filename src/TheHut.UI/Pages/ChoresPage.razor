@@ -144,15 +144,26 @@ else
 {
     <div class="hut-card" style="margin-bottom: 16px;">
         <div class="hut-card-header">
-            <h2 class="hut-card-title">⭐ Star Balances</h2>
+            <h2 class="hut-card-title">@App.ThemePack.CurrencyIcon @App.ThemePack.CurrencyName Balances</h2>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                @if (_parentRewardsUnlocked)
+                {
+                    <button type="button" class="hut-btn hut-btn-primary hut-btn-sm" @onclick="OpenNewRewardModal">+ Add Reward</button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _parentRewardsUnlocked = false">🔒 Lock Parent Mode</button>
+                }
+                else
+                {
+                    <button type="button" class="hut-btn hut-btn-primary hut-btn-sm" @onclick="RequestParentUnlockForRewards">🔓 Parent: Manage Rewards</button>
+                }
+            </div>
         </div>
         <div style="display: flex; gap: 12px; flex-wrap: wrap;">
             @foreach (var kid in App.State.Members.Where(m => m.Role == MemberRole.Kid))
             {
-                <button class="hut-chip @(_selectedKidId == kid.Id ? "selected" : "")"
+                <button type="button" class="hut-chip @(_selectedKidId == kid.Id ? "selected" : "")"
                         style="border-color: @kid.ColorHex;"
                         @onclick="() => _selectedKidId = kid.Id">
-                    @kid.Avatar @kid.Name — ⭐ @kid.StarsBalance
+                    @kid.Avatar @kid.Name — @App.ThemePack.CurrencyIcon @kid.StarsBalance
                 </button>
             }
         </div>
@@ -167,15 +178,78 @@ else
         {
             <div class="hut-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
                 <div>
-                    <div style="font-size: 2rem;">@reward.Icon</div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+                        <div style="font-size: 2rem;">@reward.Icon</div>
+                        @if (_parentRewardsUnlocked)
+                        {
+                            <div style="display: flex; gap: 4px;">
+                                <button type="button" class="hut-btn hut-btn-sm" title="Edit reward" @onclick="() => OpenEditRewardModal(reward)">✎</button>
+                                <button type="button" class="hut-btn hut-btn-sm" style="color: var(--hut-danger);" title="Delete reward" @onclick="() => DeleteRewardAsync(reward)">✕</button>
+                            </div>
+                        }
+                    </div>
                     <h3 style="margin: 6px 0 4px;">@reward.Title</h3>
                     <div class="hut-muted">@reward.Description</div>
                 </div>
-                <button class="hut-btn hut-btn-primary" @onclick="() => RedeemAsync(reward)">
-                    Redeem for ⭐ @reward.StarCost
+                <button type="button" class="hut-btn hut-btn-primary" @onclick="() => RedeemAsync(reward)">
+                    Redeem for @App.ThemePack.CurrencyIcon @reward.StarCost
                 </button>
             </div>
         }
+    </div>
+}
+
+@if (_showParentPinPrompt)
+{
+    <div class="hut-modal-backdrop" @onclick="() => _showParentPinPrompt = false">
+        <div class="hut-modal" style="max-width: 420px;" @onclick:stopPropagation="true">
+            <h2 class="hut-card-title" style="margin-bottom: 10px;">🔒 Parent PIN Required</h2>
+            <p class="hut-muted" style="margin-top: 0;">Enter any parent's personal PIN to create, edit, or delete rewards (Demo: Matt = <code>1111</code>, Sarah = <code>2222</code>).</p>
+            <div style="display: flex; gap: 8px;">
+                <input class="hut-input" type="password" inputmode="numeric" maxlength="8" placeholder="Parent PIN"
+                       @bind="_parentPinInput" @onkeydown="HandleParentPinKeyDown" />
+                <button type="button" class="hut-btn hut-btn-primary" @onclick="VerifyParentPin">Unlock</button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_parentPinError))
+            {
+                <div style="color: var(--hut-danger); font-weight: 700; margin-top: 8px; font-size: 0.85rem;">@_parentPinError</div>
+            }
+        </div>
+    </div>
+}
+
+@if (_editingReward is not null)
+{
+    <div class="hut-modal-backdrop" @onclick="() => _editingReward = null">
+        <div class="hut-modal" @onclick:stopPropagation="true">
+            <h2 class="hut-card-title" style="margin-bottom: 14px;">@(_isNewReward ? "Create Family Reward" : "Edit Reward")</h2>
+
+            <div style="display: grid; grid-template-columns: 84px 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Icon</label>
+                    <input class="hut-input" @bind="_editingReward.Icon" placeholder="🎁" />
+                </div>
+                <div class="hut-field">
+                    <label>Reward Title</label>
+                    <input class="hut-input" @bind="_editingReward.Title" placeholder="e.g. Trip to Bowling Alley" />
+                </div>
+            </div>
+
+            <div class="hut-field">
+                <label>Description (optional)</label>
+                <input class="hut-input" @bind="_editingReward.Description" placeholder="e.g. Winner picks the snacks!" />
+            </div>
+
+            <div class="hut-field">
+                <label>Cost (@App.ThemePack.CurrencyIcon @App.ThemePack.CurrencyName)</label>
+                <input class="hut-input" type="number" min="1" max="500" @bind="_editingReward.StarCost" />
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+                <button type="button" class="hut-btn" @onclick="() => _editingReward = null">Cancel</button>
+                <button type="button" class="hut-btn hut-btn-primary" @onclick="SaveRewardAsync">Save Reward</button>
+            </div>
+        </div>
     </div>
 }
 
@@ -243,6 +317,12 @@ else
     private readonly HashSet<Guid> _slidingIds = [];
     private Guid? _selectedKidId;
     private string? _rewardMessage;
+    private bool _parentRewardsUnlocked;
+    private bool _showParentPinPrompt;
+    private string _parentPinInput = string.Empty;
+    private string? _parentPinError;
+    private RewardItem? _editingReward;
+    private bool _isNewReward;
     private bool _showNewChore;
     private ChoreItem _newChore = new();
     private string _newChoreMemberId = string.Empty;
@@ -289,6 +369,74 @@ else
         App.State.Chores.Add(_newChore);
         await App.SaveAsync();
         _showNewChore = false;
+    }
+
+    private void RequestParentUnlockForRewards()
+    {
+        var hasParentPin = App.State.Members.Any(m => m.Role == MemberRole.Parent && !string.IsNullOrWhiteSpace(m.PersonalPin));
+        if (!hasParentPin)
+        {
+            _parentRewardsUnlocked = true;
+            return;
+        }
+        _parentPinInput = string.Empty;
+        _parentPinError = null;
+        _showParentPinPrompt = true;
+    }
+
+    private void HandleParentPinKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") VerifyParentPin();
+    }
+
+    private void VerifyParentPin()
+    {
+        var pin = _parentPinInput.Trim();
+        var validParent = App.State.Members.Any(m =>
+            m.Role == MemberRole.Parent &&
+            !string.IsNullOrWhiteSpace(m.PersonalPin) &&
+            string.Equals(m.PersonalPin, pin, StringComparison.Ordinal));
+
+        if (validParent)
+        {
+            _parentRewardsUnlocked = true;
+            _showParentPinPrompt = false;
+            _parentPinInput = string.Empty;
+            _parentPinError = null;
+        }
+        else
+        {
+            _parentPinError = "Incorrect parent PIN.";
+        }
+    }
+
+    private void OpenNewRewardModal()
+    {
+        _isNewReward = true;
+        _editingReward = new RewardItem { HouseholdId = App.State.Household.Id, Icon = "🎁", StarCost = 10 };
+    }
+
+    private void OpenEditRewardModal(RewardItem reward)
+    {
+        _isNewReward = false;
+        _editingReward = reward;
+    }
+
+    private async Task SaveRewardAsync()
+    {
+        if (_editingReward is null || string.IsNullOrWhiteSpace(_editingReward.Title)) return;
+        if (string.IsNullOrWhiteSpace(_editingReward.Icon)) _editingReward.Icon = "🎁";
+        if (_isNewReward) App.State.Rewards.Add(_editingReward);
+        await App.SaveAsync();
+        _rewardMessage = _isNewReward ? $"Added reward \"{_editingReward.Title}\"!" : $"Updated reward \"{_editingReward.Title}\".";
+        _editingReward = null;
+    }
+
+    private async Task DeleteRewardAsync(RewardItem reward)
+    {
+        App.State.Rewards.Remove(reward);
+        await App.SaveAsync();
+        _rewardMessage = $"Removed reward \"{reward.Title}\".";
     }
 
     private async Task RedeemAsync(RewardItem reward)

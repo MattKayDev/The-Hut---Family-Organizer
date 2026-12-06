@@ -154,10 +154,18 @@ try {
     await page.waitForTimeout(450);
     assert.equal(await page.getByRole('button', { name: roomLabel }).count(), 0, 'Room chore should slide away after ticking');
 
-    // Rewards tab
+    // Rewards tab: redeem existing reward + parent PIN unlock to create a new reward
     await page.getByRole('button', { name: '⭐ Rewards' }).click();
-    await page.getByRole('button', { name: /Redeem for ⭐ 10/ }).click();
+    await page.getByRole('button', { name: /Redeem for .* 10/ }).click();
     await page.waitForSelector('text=redeemed');
+
+    await page.getByRole('button', { name: /Parent: Manage Rewards/ }).click();
+    await page.getByPlaceholder('Parent PIN').fill('1111');
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await page.getByRole('button', { name: '+ Add Reward' }).click();
+    await page.getByPlaceholder('e.g. Trip to Bowling Alley').fill('Playwright Bowling Trip');
+    await page.getByRole('button', { name: 'Save Reward' }).click();
+    await page.waitForSelector('text=Playwright Bowling Trip');
 
     // Vacation Mode toggle
     await page.getByRole('button', { name: /Vacation Mode/ }).click();
