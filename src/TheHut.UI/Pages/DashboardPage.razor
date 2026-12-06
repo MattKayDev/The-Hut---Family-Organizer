@@ -155,7 +155,10 @@
                 var member = App.GetMember(chore.AssignedMemberId);
                 var room = App.GetRoom(chore.RoomId);
                 <div class="hut-row-item" style="border-left-color: @(member?.ColorHex ?? room?.ColorHex ?? "var(--hut-sage)");">
-                    <button class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                    <button type="button"
+                            class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                            aria-pressed="@chore.IsCompletedForCycle.ToString().ToLowerInvariant()"
+                            aria-label="Toggle @chore.Title"
                             @onclick="() => App.ToggleChoreAsync(chore)">
                         @(chore.IsCompletedForCycle ? "✓" : "")
                     </button>

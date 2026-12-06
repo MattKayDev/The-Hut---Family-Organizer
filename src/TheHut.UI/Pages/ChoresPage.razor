@@ -53,9 +53,12 @@
                     {
                         var room = App.GetRoom(chore.RoomId);
                         <div class="hut-row-item" style="border-left-color: @member.ColorHex;">
-                            <button class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                            <button type="button"
+                                    class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                                    aria-pressed="@chore.IsCompletedForCycle.ToString().ToLowerInvariant()"
+                                    aria-label="Toggle @chore.Title"
                                     @onclick="() => App.ToggleChoreAsync(chore)">
-                                @(chore.Cadence == ChoreCadence.OnDemand ? "+" : (chore.IsCompletedForCycle ? "✓" : ""))
+                                @(chore.IsCompletedForCycle ? "✓" : "")
                             </button>
                             <div style="flex: 1;">
                                 <div style="font-weight: 700; @(chore.IsCompletedForCycle ? "text-decoration: line-through; opacity: 0.6;" : "")">
@@ -101,9 +104,12 @@ else if (_tab == "rooms")
                         && chore.DueDate.Value < DateOnly.FromDateTime(DateTime.Today);
 
                     <div class="hut-row-item" style="border-left-color: @room.ColorHex; margin-top: 10px;">
-                        <button class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                        <button type="button"
+                                class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                                aria-pressed="@chore.IsCompletedForCycle.ToString().ToLowerInvariant()"
+                                aria-label="Toggle @chore.Title"
                                 @onclick="() => App.ToggleChoreAsync(chore)">
-                            @(chore.Cadence == ChoreCadence.OnDemand ? "+" : (chore.IsCompletedForCycle ? "✓" : ""))
+                            @(chore.IsCompletedForCycle ? "✓" : "")
                         </button>
                         <div style="flex: 1;">
                             <div style="font-weight: 700;">@chore.Title</div>

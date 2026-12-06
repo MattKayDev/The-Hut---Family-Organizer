@@ -91,7 +91,11 @@
             @foreach (var item in items)
             {
                 <div class="hut-row-item" style="border-left-color: @(item.IsChecked ? "var(--hut-border)" : "var(--hut-accent)"); opacity: @(item.IsChecked ? "0.6" : "1");">
-                    <button class="hut-check-circle @(item.IsChecked ? "done" : "")" @onclick="() => ToggleListItemAsync(item)">
+                    <button type="button"
+                            class="hut-check-circle @(item.IsChecked ? "done" : "")"
+                            aria-pressed="@item.IsChecked.ToString().ToLowerInvariant()"
+                            aria-label="Toggle @item.Title"
+                            @onclick="() => ToggleListItemAsync(item)">
                         @(item.IsChecked ? "✓" : "")
                     </button>
                     <div style="flex: 1;">

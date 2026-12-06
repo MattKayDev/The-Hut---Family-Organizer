@@ -155,35 +155,25 @@ public class HutAppState : IAsyncDisposable
 
     public async Task ToggleChoreAsync(ChoreItem chore)
     {
-        if (chore.Cadence == ChoreCadence.OnDemand)
+        chore.IsCompletedForCycle = !chore.IsCompletedForCycle;
+        var member = GetMember(chore.AssignedMemberId);
+
+        if (chore.IsCompletedForCycle)
         {
             chore.LastCompletedUtc = DateTime.UtcNow;
+            chore.LastCompletedByMemberId = chore.AssignedMemberId;
             chore.TotalCompletions++;
-            if (chore.AssignedMemberId is Guid mId)
-            {
-                chore.LastCompletedByMemberId = mId;
-                var member = GetMember(mId);
-                if (member is not null && chore.StarReward > 0)
-                    member.StarsBalance += chore.StarReward;
-            }
+            if (member is not null && chore.StarReward > 0)
+                member.StarsBalance += chore.StarReward;
         }
         else
         {
-            chore.IsCompletedForCycle = !chore.IsCompletedForCycle;
-            var member = GetMember(chore.AssignedMemberId);
-            if (chore.IsCompletedForCycle)
-            {
-                chore.LastCompletedUtc = DateTime.UtcNow;
-                chore.LastCompletedByMemberId = chore.AssignedMemberId;
-                chore.TotalCompletions++;
-                if (member is not null && chore.StarReward > 0)
-                    member.StarsBalance += chore.StarReward;
-            }
-            else if (member is not null && chore.StarReward > 0)
-            {
+            if (chore.TotalCompletions > 0)
+                chore.TotalCompletions--;
+            if (member is not null && chore.StarReward > 0)
                 member.StarsBalance = Math.Max(0, member.StarsBalance - chore.StarReward);
-            }
         }
+
         await SaveAsync();
     }
 

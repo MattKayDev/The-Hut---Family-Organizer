@@ -3,154 +3,245 @@
 @inject HutAppState App
 
 <div class="hut-card-header" style="margin-bottom: 14px;">
-    <h1 class="hut-card-title" style="font-size: 1.45rem;">⚙️ The Hut Settings</h1>
-    <button class="hut-btn hut-btn-primary" @onclick="SaveSettingsAsync">Save Changes</button>
+    <h1 class="hut-card-title" style="font-size: 1.45rem;">⚙️ Settings</h1>
+    <button type="button" class="hut-btn hut-btn-primary" @onclick="SaveSettingsAsync">Save Changes</button>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(_statusMsg))
 {
     <div class="hut-banner" style="background: color-mix(in srgb, var(--hut-sage) 18%, var(--hut-surface)); border-color: var(--hut-sage);">
         <strong>@_statusMsg</strong>
+        <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _statusMsg = null">✕</button>
     </div>
 }
 
-<div class="hut-grid-2">
-    <!-- Left: Display, Wall Tablet & Profiles -->
-    <div style="display: flex; flex-direction: column; gap: 18px;">
-        <section class="hut-card">
-            <h2 class="hut-card-title" style="margin-bottom: 14px;">🏡 Household &amp; Wall Display</h2>
+<div class="hut-settings-layout">
+    <!-- Settings Sub-Menu -->
+    <nav class="hut-settings-nav" aria-label="Settings sections">
+        <button type="button" class="hut-settings-nav-btn @(_section == "appearance" ? "active" : "")" @onclick='() => _section = "appearance"'>
+            🎨 General &amp; Themes
+        </button>
+        <button type="button" class="hut-settings-nav-btn @(_section == "display" ? "active" : "")" @onclick='() => _section = "display"'>
+            📱 Display &amp; Kiosk
+        </button>
+        <button type="button" class="hut-settings-nav-btn @(_section == "profiles" ? "active" : "")" @onclick='() => _section = "profiles"'>
+            👨‍👩‍👧‍👦 Family Profiles
+        </button>
+        <button type="button" class="hut-settings-nav-btn @(_section == "weather" ? "active" : "")" @onclick='() => _section = "weather"'>
+            🌤️ Weather
+        </button>
+        <button type="button" class="hut-settings-nav-btn @(_section == "integrations" ? "active" : "")" @onclick='() => _section = "integrations"'>
+            🔌 Integrations
+        </button>
+        <button type="button" class="hut-settings-nav-btn @(_section == "backup" ? "active" : "")" @onclick='() => _section = "backup"'>
+            💾 Backup &amp; Server
+        </button>
+    </nav>
 
-            <div class="hut-field">
-                <label>Household Name</label>
-                <input class="hut-input" @bind="App.State.Settings.HouseholdName" />
-            </div>
+    <!-- Active Settings Section -->
+    <div>
+        @if (_section == "appearance")
+        {
+            <section class="hut-card">
+                <h2 class="hut-card-title" style="margin-bottom: 14px;">🎨 General &amp; Themes</h2>
 
-            <div class="hut-field">
-                <label>Theme</label>
-                <div class="hut-tabs">
-                    @foreach (var t in Enum.GetValues<HutThemeMode>())
+                <div class="hut-field">
+                    <label>Household Name</label>
+                    <input class="hut-input" @bind="App.State.Settings.HouseholdName" />
+                </div>
+
+                <div class="hut-field" style="margin-top: 18px;">
+                    <label>Color Theme (@App.State.Settings.Theme)</label>
+                    <div class="hut-theme-grid">
+                        @foreach (var theme in _themes)
+                        {
+                            var active = App.State.Settings.Theme == theme.Mode;
+                            <button type="button"
+                                    class="hut-theme-card @(active ? "active" : "")"
+                                    @onclick="() => SetThemeAsync(theme.Mode)">
+                                <div class="hut-theme-swatches">
+                                    <span class="hut-theme-dot" style="background: @theme.Bg;"></span>
+                                    <span class="hut-theme-dot" style="background: @theme.Accent;"></span>
+                                    <span class="hut-theme-dot" style="background: @theme.Sage;"></span>
+                                </div>
+                                <div style="font-weight: 800; font-size: 0.92rem;">@theme.Label</div>
+                                <div class="hut-muted" style="font-size: 0.76rem;">@theme.Tagline</div>
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hut-border);">
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@App.State.Settings.VacationModeEnabled" @onchange="OnVacationToggleAsync" />
+                        ✈️ Vacation Mode (pauses recurring chore schedules guilt-free)
+                    </label>
+                </div>
+            </section>
+        }
+        else if (_section == "display")
+        {
+            <section class="hut-card">
+                <h2 class="hut-card-title" style="margin-bottom: 14px;">📱 Display &amp; 24/7 Wall Kiosk</h2>
+                <p class="hut-muted" style="margin-top: 0;">Configure how your wall-mounted tablet stays awake, refreshes external feeds, and enters Photo Frame mode.</p>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="hut-field">
+                        <label>Screensaver Idle (minutes, 0 = off)</label>
+                        <input class="hut-input" type="number" min="0" max="120" @bind="App.State.Settings.ScreensaverIdleMinutes" />
+                    </div>
+                    <div class="hut-field">
+                        <label>Foreground Poll Interval (seconds)</label>
+                        <input class="hut-input" type="number" min="30" max="3600" @bind="App.State.Settings.PollingIntervalSeconds" />
+                    </div>
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; margin-top: 10px; cursor: pointer;">
+                    <input type="checkbox" checked="@App.State.Settings.KeepScreenAwake" @onchange="OnWakeLockToggleAsync" />
+                    Keep Screen Awake (Screen Wake Lock API)
+                    <span class="hut-badge">@(App.WakeLockActive ? "Active" : "Standby")</span>
+                </label>
+
+                <div style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="hut-btn" @onclick="App.OpenScreensaver">🖼️ Test Photo Frame Now</button>
+                    <a class="hut-btn" href="photos" style="text-decoration: none;">📸 Manage Photos &amp; Albums</a>
+                </div>
+            </section>
+        }
+        else if (_section == "profiles")
+        {
+            <section class="hut-card">
+                <h2 class="hut-card-title" style="margin-bottom: 14px;">👨‍👩‍👧‍👦 Family Profiles</h2>
+                @foreach (var m in App.State.Members)
+                {
+                    <div class="hut-row-item" style="border-left-color: @m.ColorHex;">
+                        <span style="font-size: 1.4rem;">@m.Avatar</span>
+                        <div style="flex: 1;">
+                            <strong>@m.Name</strong>
+                            <span class="hut-badge" style="margin-left: 6px;">@m.Role</span>
+                            @if (m.Role == MemberRole.Kid)
+                            {
+                                <span class="hut-badge" style="margin-left: 4px;">⭐ @m.StarsBalance</span>
+                            }
+                        </div>
+                        <button type="button" class="hut-btn hut-btn-sm" @onclick="() => RemoveMemberAsync(m)">✕</button>
+                    </div>
+                }
+
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;">
+                    <input class="hut-input" style="width: 68px; flex: 0 0 68px;" @bind="_newAvatar" placeholder="🙂" />
+                    <input class="hut-input" style="flex: 1 1 160px;" @bind="_newName" placeholder="Member name" />
+                    <select class="hut-select" style="flex: 0 1 120px;" @bind="_newRole">
+                        <option value="@MemberRole.Parent">Parent</option>
+                        <option value="@MemberRole.Kid">Kid</option>
+                    </select>
+                    <input class="hut-input" type="color" @bind="_newColor" style="width: 56px; flex: 0 0 56px; padding: 4px;" />
+                    <button type="button" class="hut-btn hut-btn-primary" @onclick="AddMemberAsync">Add</button>
+                </div>
+            </section>
+        }
+        else if (_section == "weather")
+        {
+            <section class="hut-card">
+                <h2 class="hut-card-title" style="margin-bottom: 12px;">🌤️ Weather (Open-Meteo — No API Key)</h2>
+                <div class="hut-field">
+                    <label>Location Name</label>
+                    <input class="hut-input" @bind="App.State.Settings.WeatherLocationName" />
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="hut-field">
+                        <label>Latitude</label>
+                        <input class="hut-input" type="number" step="0.0001" @bind="App.State.Settings.WeatherLatitude" />
+                    </div>
+                    <div class="hut-field">
+                        <label>Longitude</label>
+                        <input class="hut-input" type="number" step="0.0001" @bind="App.State.Settings.WeatherLongitude" />
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap;">
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="App.RefreshExternalDataAsync">↻ Refresh Weather Now</button>
+                    @if (App.LastPollAtLocal is not null)
                     {
-                        <button type="button" class="hut-tab @(App.State.Settings.Theme == t ? "active" : "")"
-                                @onclick="() => SetThemeAsync(t)">@t</button>
+                        <span class="hut-muted" style="font-size: 0.82rem;">Last refreshed @App.LastPollAtLocal.Value.ToString("HH:mm:ss")</span>
                     }
                 </div>
-            </div>
+            </section>
+        }
+        else if (_section == "integrations")
+        {
+            <section class="hut-card">
+                <h2 class="hut-card-title" style="margin-bottom: 14px;">🔌 Calendar &amp; Photo Integrations</h2>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <h3 style="margin: 0 0 10px; font-size: 1rem;">📸 Immich Photo Album</h3>
                 <div class="hut-field">
-                    <label>Screensaver Idle (minutes, 0 = off)</label>
-                    <input class="hut-input" type="number" min="0" max="120" @bind="App.State.Settings.ScreensaverIdleMinutes" />
+                    <label>Immich Server URL</label>
+                    <input class="hut-input" @bind="App.State.Settings.ImmichServerUrl" placeholder="http://immich.local:2283" />
                 </div>
-                <div class="hut-field">
-                    <label>Foreground Poll Interval (seconds)</label>
-                    <input class="hut-input" type="number" min="30" max="3600" @bind="App.State.Settings.PollingIntervalSeconds" />
-                </div>
-            </div>
-
-            <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; margin-top: 8px; cursor: pointer;">
-                <input type="checkbox" @bind="App.State.Settings.KeepScreenAwake" />
-                Keep Screen Awake (24/7 Wall Tablet Wake Lock)
-                <span class="hut-badge">@(App.WakeLockActive ? "Active" : "Standby")</span>
-            </label>
-        </section>
-
-        <section class="hut-card">
-            <h2 class="hut-card-title" style="margin-bottom: 12px;">👨‍👩‍👧‍👦 Family Profiles</h2>
-            @foreach (var m in App.State.Members)
-            {
-                <div class="hut-row-item" style="border-left-color: @m.ColorHex;">
-                    <span style="font-size: 1.4rem;">@m.Avatar</span>
-                    <div style="flex: 1;">
-                        <strong>@m.Name</strong>
-                        <span class="hut-badge" style="margin-left: 6px;">@m.Role</span>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="hut-field">
+                        <label>Immich API Key</label>
+                        <input class="hut-input" type="password" @bind="App.State.Settings.ImmichApiKey" placeholder="API key" />
                     </div>
-                    <button class="hut-btn hut-btn-sm" @onclick="() => RemoveMemberAsync(m)">✕</button>
+                    <div class="hut-field">
+                        <label>Immich Album ID</label>
+                        <input class="hut-input" @bind="App.State.Settings.ImmichAlbumId" placeholder="Album UUID" />
+                    </div>
                 </div>
-            }
 
-            <div style="display: grid; grid-template-columns: 70px 1fr 110px 56px auto; gap: 8px; margin-top: 12px;">
-                <input class="hut-input" @bind="_newAvatar" placeholder="🙂" />
-                <input class="hut-input" @bind="_newName" placeholder="Name" />
-                <select class="hut-select" @bind="_newRole">
-                    <option value="@MemberRole.Parent">Parent</option>
-                    <option value="@MemberRole.Kid">Kid</option>
-                </select>
-                <input class="hut-input" type="color" @bind="_newColor" style="padding: 4px;" />
-                <button class="hut-btn hut-btn-primary" @onclick="AddMemberAsync">Add</button>
-            </div>
-        </section>
-    </div>
+                @if (!string.IsNullOrWhiteSpace(App.State.Settings.ImmichServerUrl))
+                {
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="App.SyncImmichAlbumAsync">↻ Test &amp; Sync Immich Now</button>
+                }
+                @if (!string.IsNullOrWhiteSpace(App.LastImmichStatus))
+                {
+                    <div class="hut-muted" style="margin-top: 8px;">@App.LastImmichStatus</div>
+                }
 
-    <!-- Right: Weather, Integrations & Migration -->
-    <div style="display: flex; flex-direction: column; gap: 18px;">
-        <section class="hut-card">
-            <h2 class="hut-card-title" style="margin-bottom: 12px;">🌤️ Weather (Open-Meteo — No API Key)</h2>
-            <div class="hut-field">
-                <label>Location Name</label>
-                <input class="hut-input" @bind="App.State.Settings.WeatherLocationName" />
-            </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <div class="hut-field">
-                    <label>Latitude</label>
-                    <input class="hut-input" type="number" step="0.0001" @bind="App.State.Settings.WeatherLatitude" />
+                <div class="hut-banner" style="margin-top: 18px; margin-bottom: 0;">
+                    <div>
+                        <strong>Google Calendar, Apple iCloud (CalDAV) &amp; Google Photos:</strong><br />
+                        In Standalone GitHub Pages PWA mode, browsers block direct Apple iCloud CORS requests and expire Google OAuth tokens after 1 hour.
+                        Connecting to <strong>TheHut.Server on CasaOS / Raspberry Pi</strong> unlocks full 2-way background sync across all devices.
+                    </div>
                 </div>
-                <div class="hut-field">
-                    <label>Longitude</label>
-                    <input class="hut-input" type="number" step="0.0001" @bind="App.State.Settings.WeatherLongitude" />
+            </section>
+        }
+        else if (_section == "backup")
+        {
+            <section class="hut-card">
+                <h2 class="hut-card-title" style="margin-bottom: 12px;">💾 Backup, Restore &amp; CasaOS Migration</h2>
+                <p class="hut-muted" style="margin-top: 0;">
+                    Export your entire local household snapshot as JSON so you can migrate straight into your CasaOS server in 1 click when ready.
+                </p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                    <button type="button" class="hut-btn hut-btn-sage" @onclick="App.ExportBackupAsync">⬇ Export JSON Backup</button>
+                    <label class="hut-btn" style="cursor: pointer;">
+                        ⬆ Import Backup
+                        <InputFile OnChange="HandleImportAsync" accept=".json" style="display: none;" />
+                    </label>
+                    <button type="button" class="hut-btn" style="color: var(--hut-danger);" @onclick="ResetDemoAsync">↻ Reset Demo Data</button>
                 </div>
-            </div>
-            <button class="hut-btn hut-btn-sm" @onclick="App.RefreshExternalDataAsync">↻ Refresh Weather &amp; Feeds Now</button>
-            @if (App.LastPollAtLocal is not null)
-            {
-                <span class="hut-muted" style="margin-left: 10px; font-size: 0.8rem;">Last refreshed @App.LastPollAtLocal.Value.ToString("HH:mm:ss")</span>
-            }
-        </section>
-
-        <section class="hut-card">
-            <h2 class="hut-card-title" style="margin-bottom: 12px;">🔌 Integrations (Calendars &amp; Photos)</h2>
-
-            <div class="hut-field">
-                <label>Immich Server URL (e.g. http://192.168.1.50:2283)</label>
-                <input class="hut-input" @bind="App.State.Settings.ImmichServerUrl" placeholder="http://immich.local:2283" />
-            </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <div class="hut-field">
-                    <label>Immich API Key</label>
-                    <input class="hut-input" type="password" @bind="App.State.Settings.ImmichApiKey" placeholder="API key" />
-                </div>
-                <div class="hut-field">
-                    <label>Immich Album ID</label>
-                    <input class="hut-input" @bind="App.State.Settings.ImmichAlbumId" placeholder="Album UUID" />
-                </div>
-            </div>
-
-            <div class="hut-banner" style="margin-top: 12px; margin-bottom: 0;">
-                <div>
-                    <strong>Google Calendar &amp; Apple iCloud (CalDAV):</strong><br />
-                    In Standalone GitHub Pages PWA mode, browsers block direct Apple iCloud CORS requests and limit Google OAuth tokens to 1 hour.
-                    Once we deploy <strong>TheHut.Server on your CasaOS / Raspberry Pi</strong>, full 2-way background sync unlocks automatically.
-                </div>
-            </div>
-        </section>
-
-        <section class="hut-card">
-            <h2 class="hut-card-title" style="margin-bottom: 12px;">💾 Backup &amp; CasaOS Migration</h2>
-            <p class="hut-muted" style="margin-top: 0;">
-                Export your entire local household snapshot as JSON so you can migrate to your CasaOS server in 1 click later.
-            </p>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                <button class="hut-btn hut-btn-sage" @onclick="App.ExportBackupAsync">⬇ Export JSON Backup</button>
-                <label class="hut-btn" style="cursor: pointer;">
-                    ⬆ Import Backup
-                    <InputFile OnChange="HandleImportAsync" accept=".json" style="display: none;" />
-                </label>
-                <button class="hut-btn" style="color: var(--hut-danger);" @onclick="ResetDemoAsync">↻ Reset Demo Data</button>
-            </div>
-        </section>
+            </section>
+        }
     </div>
 </div>
 
 @code {
+    private record ThemeOption(HutThemeMode Mode, string Label, string Tagline, string Bg, string Accent, string Sage);
+
+    private static readonly ThemeOption[] _themes =
+    [
+        new(HutThemeMode.Warm, "Warm Hut", "Terracotta & cream", "#FAF6F0", "#D97757", "#5B8E7D"),
+        new(HutThemeMode.Light, "Nordic Light", "Crisp white & blue", "#F4F6F9", "#2563EB", "#10B981"),
+        new(HutThemeMode.Dark, "Cozy Dark", "Charcoal & warm sand", "#151311", "#E28768", "#6FA694"),
+        new(HutThemeMode.Forest, "Pine Forest", "Earthy sage & moss", "#F1F5F1", "#2F7D57", "#4C9A70"),
+        new(HutThemeMode.Ocean, "Coastal Ocean", "Teal & sea mist", "#EFF6F8", "#0E86A8", "#2A9D8F"),
+        new(HutThemeMode.Lavender, "Calm Lavender", "Soft plum & lilac", "#F6F3FA", "#7C5CBF", "#5AA38B"),
+        new(HutThemeMode.Midnight, "OLED Midnight", "Deep navy for night", "#0B1020", "#6366F1", "#34D399"),
+        new(HutThemeMode.Sunset, "Golden Sunset", "Peach, coral & amber", "#FFF5EE", "#E85D4A", "#F2A541")
+    ];
+
+    private string _section = "appearance";
     private string? _statusMsg;
     private string _newAvatar = "🙂";
     private string _newName = string.Empty;
@@ -170,6 +261,24 @@
     {
         App.State.Settings.Theme = theme;
         await App.SaveAsync();
+        _statusMsg = $"Theme switched to {theme}.";
+    }
+
+    private async Task OnVacationToggleAsync(ChangeEventArgs e)
+    {
+        App.State.Settings.VacationModeEnabled = e.Value is true;
+        App.State.Settings.VacationStartedDate = App.State.Settings.VacationModeEnabled
+            ? DateOnly.FromDateTime(DateTime.Today)
+            : null;
+        await App.SaveAsync();
+        _statusMsg = App.State.Settings.VacationModeEnabled ? "Vacation Mode enabled." : "Vacation Mode disabled.";
+    }
+
+    private async Task OnWakeLockToggleAsync(ChangeEventArgs e)
+    {
+        App.State.Settings.KeepScreenAwake = e.Value is true;
+        await App.SaveAsync();
+        _statusMsg = App.State.Settings.KeepScreenAwake ? "Keep Screen Awake enabled." : "Keep Screen Awake disabled.";
     }
 
     private async Task AddMemberAsync()
@@ -185,6 +294,7 @@
         });
         _newName = string.Empty;
         await App.SaveAsync();
+        _statusMsg = "Family member added!";
     }
 
     private async Task RemoveMemberAsync(FamilyMember member)

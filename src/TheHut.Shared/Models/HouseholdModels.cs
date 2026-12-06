@@ -8,7 +8,7 @@ public enum RoutineTimeOfDay { Anytime, Morning, Afternoon, Evening }
 public enum MealSlot { Breakfast, Lunch, Dinner, Snack }
 public enum SharedListType { Grocery, Todo, Packing }
 public enum PhotoSourceProvider { Demo, LocalUpload, Immich, GooglePhotos }
-public enum HutThemeMode { Warm, Light, Dark }
+public enum HutThemeMode { Warm, Light, Dark, Forest, Ocean, Lavender, Midnight, Sunset }
 
 public class Household
 {

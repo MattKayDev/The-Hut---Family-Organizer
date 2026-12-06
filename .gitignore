@@ -33,6 +33,11 @@ _ReSharper*/
 *.DotSettings.user
 wwwroot/service-worker-assets.js
 
+# Node / Playwright E2E
+node_modules/
+playwright-report/
+test-results/
+
 # OS files
 .DS_Store
 Thumbs.db
