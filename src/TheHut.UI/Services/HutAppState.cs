@@ -57,6 +57,7 @@ public class HutAppState : IAsyncDisposable
         if (State.MealFavorites.Count == 0) { State.MealFavorites = demo.MealFavorites; migrated = true; }
         if (State.Birthdays.Count == 0) { State.Birthdays = demo.Birthdays; migrated = true; }
         if (State.Settings.Features is null) { State.Settings.Features = new HutFeatureFlags(); migrated = true; }
+        if (State.Settings.HomeWidgets is null) { State.Settings.HomeWidgets = new HomeWidgetConfig(); migrated = true; }
         foreach (var m in State.Members.Where(m => m.Role == MemberRole.Parent && string.IsNullOrWhiteSpace(m.PersonalPin)))
         {
             m.PersonalPin = m.Name.Equals("Sarah", StringComparison.OrdinalIgnoreCase) ? "2222" : "1111";

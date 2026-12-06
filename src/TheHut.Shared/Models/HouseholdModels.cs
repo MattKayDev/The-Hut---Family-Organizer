@@ -254,6 +254,19 @@ public class HutFeatureFlags
     public bool EnableFamilyAssistant { get; set; } = true;
 }
 
+public class HomeWidgetConfig
+{
+    public bool ShowSchedule { get; set; } = true;
+    public bool ShowCountdowns { get; set; } = true;
+    public bool ShowDinner { get; set; } = true;
+    public bool ShowChores { get; set; } = true;
+    public bool ShowKitchenTimers { get; set; } = true;
+    public bool ShowRoutines { get; set; } = true;
+    public bool ShowBirthdays { get; set; } = true;
+    public bool ShowQuickPings { get; set; } = true;
+    public bool ShowCorkboard { get; set; } = true;
+}
+
 public class HutSettings
 {
     public string HouseholdName { get; set; } = "The Hut";
@@ -286,6 +299,7 @@ public class HutSettings
     public string? LocalLlmUrl { get; set; } = "http://localhost:11434";
     public string LocalLlmModel { get; set; } = "llama3.2";
     public HutFeatureFlags Features { get; set; } = new();
+    public HomeWidgetConfig HomeWidgets { get; set; } = new();
     public bool IsDemoMode { get; set; } = true;
 }
 

@@ -44,82 +44,110 @@
     </div>
 }
 
-<!-- Family Strip -->
-<div class="hut-chip-row" style="margin-bottom: 18px;">
-    @foreach (var m in App.State.Members)
-    {
-        <div class="hut-pill" style="border-left: 5px solid @m.ColorHex;">
-            <span>@m.Avatar @m.Name</span>
-            @if (m.Role == MemberRole.Kid)
-            {
-                <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-amber) 22%, transparent);">⭐ @m.StarsBalance</span>
-            }
-        </div>
-    }
+<!-- Interactive Family Filter Strip + Parent Home Customizer -->
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 18px;">
+    <div class="hut-chip-row" style="margin-bottom: 0;">
+        <button type="button"
+                class="hut-chip @(_selectedMemberId is null ? "selected" : "")"
+                style="border-color: @(_selectedMemberId is null ? "var(--hut-accent)" : "transparent");"
+                @onclick="() => _selectedMemberId = null">
+            🏡 Everyone
+        </button>
+        @foreach (var m in App.State.Members)
+        {
+            var isSelected = _selectedMemberId == m.Id;
+            <button type="button"
+                    class="hut-chip @(isSelected ? "selected" : "")"
+                    style="border-color: @(isSelected ? m.ColorHex : "transparent"); border-left: 5px solid @m.ColorHex;"
+                    @onclick="() => ToggleMemberSelection(m.Id)">
+                <span>@m.Avatar @m.Name</span>
+                @if (m.Role == MemberRole.Kid)
+                {
+                    <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-amber) 22%, transparent);">@App.ThemePack.CurrencyIcon @m.StarsBalance</span>
+                }
+            </button>
+        }
+    </div>
+
+    <button type="button" class="hut-btn hut-btn-sm" @onclick="OpenCustomizeModal">
+        ⚙️ Customize Home
+    </button>
 </div>
+
+@{
+    var widgets = App.State.Settings.HomeWidgets;
+    var selectedMember = App.GetMember(_selectedMemberId);
+}
 
 <div class="hut-grid-2">
     <!-- Left Column: Schedule, Countdowns, Dinner -->
     <div style="display: flex; flex-direction: column; gap: 18px;">
-        <section class="hut-card">
-            <div class="hut-card-header">
-                <h2 class="hut-card-title">📅 Today &amp; Coming Up</h2>
-                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    @if (App.State.Settings.Features.EnableMagicImport)
-                    {
-                        <button type="button" class="hut-btn hut-btn-sm hut-btn-sage" @onclick="() => App.SetMagicImport(true)">✨ Magic Import</button>
-                    }
-                    <a class="hut-btn hut-btn-sm" href="calendar" style="text-decoration: none;">Full Calendar →</a>
+        @if (widgets.ShowSchedule)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">
+                        📅 @(selectedMember is null ? "Today & Coming Up" : $"{selectedMember.Name}'s Schedule")
+                    </h2>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        @if (App.State.Settings.Features.EnableMagicImport)
+                        {
+                            <button type="button" class="hut-btn hut-btn-sm hut-btn-sage" @onclick="() => App.SetMagicImport(true)">✨ Magic Import</button>
+                        }
+                        <a class="hut-btn hut-btn-sm" href="calendar" style="text-decoration: none;">Full Calendar →</a>
+                    </div>
                 </div>
-            </div>
 
-            @{
-                var upcoming = App.State.Events
-                    .Where(e => e.EndLocal.Date >= DateTime.Today)
-                    .OrderBy(e => e.StartLocal)
-                    .Take(5)
-                    .ToList();
-            }
+                @{
+                    var upcoming = App.State.Events
+                        .Where(e => e.EndLocal.Date >= DateTime.Today)
+                        .Where(e => _selectedMemberId is null || e.MemberId == _selectedMemberId || e.MemberId is null)
+                        .OrderBy(e => e.StartLocal)
+                        .Take(5)
+                        .ToList();
+                }
 
-            @if (upcoming.Count == 0)
-            {
-                <p class="hut-muted">Nothing scheduled — enjoy the calm! 🌿</p>
-            }
-            else
-            {
-                @foreach (var ev in upcoming)
+                @if (upcoming.Count == 0)
                 {
-                    var member = App.GetMember(ev.MemberId);
-                    var color = ev.CustomColorHex ?? member?.ColorHex ?? "var(--hut-accent)";
-                    <div class="hut-row-item" style="border-left-color: @color;">
-                        <div style="min-width: 74px; font-weight: 800; font-size: 0.85rem; color: var(--hut-text-muted);">
-                            @(ev.StartLocal.Date == DateTime.Today ? "Today" : ev.StartLocal.ToString("ddd d"))<br />
-                            @(ev.IsAllDay ? "All day" : ev.StartLocal.ToString("HH:mm"))
-                        </div>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 800;">@ev.Title</div>
-                            @if (!string.IsNullOrWhiteSpace(ev.Location))
+                    <p class="hut-muted">Nothing scheduled — enjoy the calm! 🌿</p>
+                }
+                else
+                {
+                    @foreach (var ev in upcoming)
+                    {
+                        var member = App.GetMember(ev.MemberId);
+                        var color = ev.CustomColorHex ?? member?.ColorHex ?? "var(--hut-accent)";
+                        <div class="hut-row-item" style="border-left-color: @color;">
+                            <div style="min-width: 74px; font-weight: 800; font-size: 0.85rem; color: var(--hut-text-muted);">
+                                @(ev.StartLocal.Date == DateTime.Today ? "Today" : ev.StartLocal.ToString("ddd d"))<br />
+                                @(ev.IsAllDay ? "All day" : ev.StartLocal.ToString("HH:mm"))
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 800;">@ev.Title</div>
+                                @if (!string.IsNullOrWhiteSpace(ev.Location))
+                                {
+                                    <div class="hut-muted" style="font-size: 0.82rem;">📍 @ev.Location</div>
+                                }
+                            </div>
+                            @if (member is not null)
                             {
-                                <div class="hut-muted" style="font-size: 0.82rem;">📍 @ev.Location</div>
+                                <span class="hut-badge">@member.Avatar @member.Name</span>
                             }
                         </div>
-                        @if (member is not null)
-                        {
-                            <span class="hut-badge">@member.Avatar @member.Name</span>
-                        }
-                    </div>
+                    }
                 }
-            }
-        </section>
+            </section>
+        }
 
         <!-- Countdowns -->
         @{
             var countdowns = App.State.Events
                 .Where(e => e.ShowCountdown && e.StartLocal.Date >= DateTime.Today)
+                .Where(e => _selectedMemberId is null || e.MemberId == _selectedMemberId || e.MemberId is null)
                 .OrderBy(e => e.StartLocal)
                 .ToList();
         }
-        @if (countdowns.Count > 0)
+        @if (widgets.ShowCountdowns && countdowns.Count > 0)
         {
             <section class="hut-card">
                 <div class="hut-card-header">
@@ -142,120 +170,134 @@
         }
 
         <!-- Tonight's Dinner -->
-        <section class="hut-card">
-            <div class="hut-card-header">
-                <h2 class="hut-card-title">🍽️ Tonight's Dinner</h2>
-                <a class="hut-btn hut-btn-sm" href="meals" style="text-decoration: none;">Meal Plan →</a>
-            </div>
-            @{
-                var todayDate = DateOnly.FromDateTime(DateTime.Today);
-                var dinner = App.State.Meals.FirstOrDefault(m => m.Date == todayDate && m.Slot == MealSlot.Dinner);
-            }
-            @if (dinner is null)
-            {
-                <p class="hut-muted">No dinner planned for tonight yet.</p>
-            }
-            else
-            {
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-                    <div>
-                        <div style="font-size: 1.15rem; font-weight: 800;">@dinner.Title</div>
+        @if (widgets.ShowDinner)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">🍽️ Tonight's Dinner</h2>
+                    <a class="hut-btn hut-btn-sm" href="meals" style="text-decoration: none;">Meal Plan →</a>
+                </div>
+                @{
+                    var todayDate = DateOnly.FromDateTime(DateTime.Today);
+                    var dinner = App.State.Meals.FirstOrDefault(m => m.Date == todayDate && m.Slot == MealSlot.Dinner);
+                }
+                @if (dinner is null)
+                {
+                    <p class="hut-muted">No dinner planned for tonight yet.</p>
+                }
+                else
+                {
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                        <div>
+                            <div style="font-size: 1.15rem; font-weight: 800;">@dinner.Title</div>
+                            @if (!string.IsNullOrWhiteSpace(dinner.IngredientsCsv))
+                            {
+                                <div class="hut-muted" style="margin-top: 4px;">@dinner.IngredientsCsv</div>
+                            }
+                        </div>
                         @if (!string.IsNullOrWhiteSpace(dinner.IngredientsCsv))
                         {
-                            <div class="hut-muted" style="margin-top: 4px;">@dinner.IngredientsCsv</div>
+                            <button class="hut-btn hut-btn-sm hut-btn-sage" @onclick="() => PushDinnerIngredients(dinner)">
+                                @(_ingredientsAdded ? "✓ Added to Groceries" : "+ Push to Groceries")
+                            </button>
                         }
                     </div>
-                    @if (!string.IsNullOrWhiteSpace(dinner.IngredientsCsv))
-                    {
-                        <button class="hut-btn hut-btn-sm hut-btn-sage" @onclick="() => PushDinnerIngredients(dinner)">
-                            @(_ingredientsAdded ? "✓ Added to Groceries" : "+ Push to Groceries")
-                        </button>
-                    }
-                </div>
-            }
-        </section>
+                }
+            </section>
+        }
     </div>
 
-    <!-- Right Column: Quick Chores, Kitchen Timers, Pinned Notes -->
+    <!-- Right Column: Quick Chores, Kitchen Timers, Routines, Birthdays, Pings, Pinned Notes -->
     <div style="display: flex; flex-direction: column; gap: 18px;">
-        <section class="hut-card">
-            <div class="hut-card-header">
-                <h2 class="hut-card-title">✅ Today's Chores</h2>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                    @{
-                        var completedCount = App.State.Chores.Count(c => c.IsCompletedForCycle);
-                        var activeChores = App.State.Chores
-                            .Where(c => _showCompletedChores || !c.IsCompletedForCycle || _slidingIds.Contains(c.Id))
-                            .Take(6)
-                            .ToList();
-                    }
-                    @if (completedCount > 0)
-                    {
-                        <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _showCompletedChores = !_showCompletedChores">
-                            @(_showCompletedChores ? "Hide Done" : $"Done ({completedCount})")
-                        </button>
-                    }
-                    <a class="hut-btn hut-btn-sm" href="chores" style="text-decoration: none;">All →</a>
+        @if (widgets.ShowChores)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">
+                        ✅ @(selectedMember is null ? "Today's Chores" : $"{selectedMember.Name}'s Chores")
+                    </h2>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        @{
+                            var filteredChores = App.State.Chores
+                                .Where(c => _selectedMemberId is null || c.AssignedMemberId == _selectedMemberId)
+                                .ToList();
+                            var completedCount = filteredChores.Count(c => c.IsCompletedForCycle);
+                            var activeChores = filteredChores
+                                .Where(c => _showCompletedChores || !c.IsCompletedForCycle || _slidingIds.Contains(c.Id))
+                                .Take(6)
+                                .ToList();
+                        }
+                        @if (completedCount > 0)
+                        {
+                            <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _showCompletedChores = !_showCompletedChores">
+                                @(_showCompletedChores ? "Hide Done" : $"Done ({completedCount})")
+                            </button>
+                        }
+                        <a class="hut-btn hut-btn-sm" href="chores" style="text-decoration: none;">All →</a>
+                    </div>
                 </div>
-            </div>
 
-            @if (activeChores.Count == 0)
-            {
-                <p class="hut-muted">🎉 All chores ticked off for today!</p>
-            }
-            else
-            {
-                @foreach (var chore in activeChores)
+                @if (activeChores.Count == 0)
                 {
-                    var member = App.GetMember(chore.AssignedMemberId);
-                    var room = App.GetRoom(chore.RoomId);
-                    var isSliding = _slidingIds.Contains(chore.Id);
-                    var isTicked = chore.IsCompletedForCycle || isSliding;
-                    <div @key="chore.Id"
-                         class="hut-row-item @(isSliding ? "hut-sliding-out" : "")"
-                         style="border-left-color: @(member?.ColorHex ?? room?.ColorHex ?? "var(--hut-sage)");">
-                        <button type="button"
-                                class="hut-check-circle @(isTicked ? "done" : "")"
-                                aria-pressed="@isTicked.ToString().ToLowerInvariant()"
-                                aria-label="Toggle @chore.Title"
-                                @onclick="() => HandleChoreTickAsync(chore)">
-                            @(isTicked ? "✓" : "")
-                        </button>
-                        <div style="flex: 1;">
-                            <div style="font-weight: 700; @(isTicked ? "text-decoration: line-through; opacity: 0.6;" : "")">
-                                @chore.Title
-                            </div>
-                            <div class="hut-muted" style="font-size: 0.8rem;">
-                                @(room is not null ? $"{room.Icon} {room.Name}" : "")
-                                @(member is not null ? $" · {member.Avatar} {member.Name}" : "")
-                                @(chore.StarReward > 0 ? $" · {App.ThemePack.CurrencyIcon} +{chore.StarReward}" : "")
+                    <p class="hut-muted">🎉 All chores ticked off for today!</p>
+                }
+                else
+                {
+                    @foreach (var chore in activeChores)
+                    {
+                        var member = App.GetMember(chore.AssignedMemberId);
+                        var room = App.GetRoom(chore.RoomId);
+                        var isSliding = _slidingIds.Contains(chore.Id);
+                        var isTicked = chore.IsCompletedForCycle || isSliding;
+                        <div @key="chore.Id"
+                             class="hut-row-item @(isSliding ? "hut-sliding-out" : "")"
+                             style="border-left-color: @(member?.ColorHex ?? room?.ColorHex ?? "var(--hut-sage)");">
+                            <button type="button"
+                                    class="hut-check-circle @(isTicked ? "done" : "")"
+                                    aria-pressed="@isTicked.ToString().ToLowerInvariant()"
+                                    aria-label="Toggle @chore.Title"
+                                    @onclick="() => HandleChoreTickAsync(chore)">
+                                @(isTicked ? "✓" : "")
+                            </button>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 700; @(isTicked ? "text-decoration: line-through; opacity: 0.6;" : "")">
+                                    @chore.Title
+                                </div>
+                                <div class="hut-muted" style="font-size: 0.8rem;">
+                                    @(room is not null ? $"{room.Icon} {room.Name}" : "")
+                                    @(member is not null ? $" · {member.Avatar} {member.Name}" : "")
+                                    @(chore.StarReward > 0 ? $" · {App.ThemePack.CurrencyIcon} +{chore.StarReward}" : "")
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    }
                 }
-            }
-        </section>
+            </section>
+        }
 
-        <!-- Quick Kitchen Timers (OpenSky inspired) -->
-        <section class="hut-card">
-            <div class="hut-card-header">
-                <h2 class="hut-card-title">⏱️ Kitchen Timers</h2>
-            </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
-                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Quick", 5)'>+ 5m</button>
-                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Pasta", 10)'>+ 10m</button>
-                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Oven", 20)'>+ 20m</button>
-                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Roast", 45)'>+ 45m</button>
-            </div>
-            <div style="display: flex; gap: 8px;">
-                <input class="hut-input" placeholder="Timer label (e.g. Tea)" @bind="_customTimerLabel" />
-                <input class="hut-input" type="number" min="1" max="240" style="max-width: 90px;" @bind="_customTimerMinutes" />
-                <button class="hut-btn hut-btn-primary" @onclick="AddCustomTimer">Start</button>
-            </div>
-        </section>
+        <!-- Quick Kitchen Timers -->
+        @if (widgets.ShowKitchenTimers)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">⏱️ Kitchen Timers</h2>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Quick", 5)'>+ 5m</button>
+                    <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Pasta", 10)'>+ 10m</button>
+                    <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Oven", 20)'>+ 20m</button>
+                    <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Roast", 45)'>+ 45m</button>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <input class="hut-input" placeholder="Timer label (e.g. Tea)" @bind="_customTimerLabel" />
+                    <input class="hut-input" type="number" min="1" max="240" style="max-width: 90px;" @bind="_customTimerMinutes" />
+                    <button class="hut-btn hut-btn-primary" @onclick="AddCustomTimer">Start</button>
+                </div>
+            </section>
+        }
 
-        <!-- Kids' Routine Focus Mode & Quick Pings -->
-        @if (App.State.Settings.Features.EnableKidsRoutineMode && App.State.Routines.Count > 0)
+        <!-- Kids' Routine Focus Mode -->
+        @if (widgets.ShowRoutines && App.State.Settings.Features.EnableKidsRoutineMode && App.State.Routines.Count > 0)
         {
             <section class="hut-card">
                 <div class="hut-card-header">
@@ -272,7 +314,7 @@
             </section>
         }
 
-        @if (App.State.Settings.Features.EnableBirthdaysAndGifts && App.State.Birthdays.Count > 0)
+        @if (widgets.ShowBirthdays && App.State.Settings.Features.EnableBirthdaysAndGifts && App.State.Birthdays.Count > 0)
         {
             <section class="hut-card">
                 <div class="hut-card-header">
@@ -291,53 +333,191 @@
             </section>
         }
 
-        @if (App.State.Settings.Features.EnableQuickPings)
+        @if (widgets.ShowQuickPings && App.State.Settings.Features.EnableQuickPings)
         {
             <section class="hut-card">
                 <div class="hut-card-header">
                     <h2 class="hut-card-title">📣 Quick Family Pings</h2>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(App.State.Members.FirstOrDefault()?.Id, "At the store — need anything added to the list?")'>🛒 At the Store</button>
-                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(App.State.Members.FirstOrDefault()?.Id, "Heading home now!")'>🚗 Heading Home</button>
-                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(App.State.Members.FirstOrDefault()?.Id, "Dinner is ready — come to the kitchen!")'>🍽️ Dinner's Ready</button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(_selectedMemberId ?? App.State.Members.FirstOrDefault()?.Id, "At the store — need anything added to the list?")'>🛒 At the Store</button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(_selectedMemberId ?? App.State.Members.FirstOrDefault()?.Id, "Heading home now!")'>🚗 Heading Home</button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(_selectedMemberId ?? App.State.Members.FirstOrDefault()?.Id, "Dinner is ready — come to the kitchen!")'>🍽️ Dinner's Ready</button>
                 </div>
             </section>
         }
 
         <!-- Pinned Notes -->
-        <section class="hut-card">
-            <div class="hut-card-header">
-                <h2 class="hut-card-title">📌 Family Corkboard</h2>
-                <a class="hut-btn hut-btn-sm" href="corkboard" style="text-decoration: none;">Open Board →</a>
-            </div>
-            @foreach (var note in App.State.Notes.OrderByDescending(n => n.IsPinned).ThenByDescending(n => n.CreatedAtUtc).Take(2))
-            {
-                var author = App.GetMember(note.AuthorMemberId);
-                <div class="hut-note-card" style="background: @note.ColorHex; margin-bottom: 10px; min-height: auto;">
-                    <div style="font-weight: 600;">@note.Content</div>
-                    @if (!string.IsNullOrWhiteSpace(note.DrawingDataUrl))
-                    {
-                        <img src="@note.DrawingDataUrl" alt="Doodle" style="max-height: 120px; border-radius: 10px; background: #fff;" />
-                    }
-                    <div style="font-size: 0.78rem; opacity: 0.7;">
-                        @(author is not null ? $"{author.Avatar} {author.Name}" : "Family") · @note.CreatedAtUtc.ToLocalTime().ToString("ddd HH:mm")
-                    </div>
+        @if (widgets.ShowCorkboard)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">📌 @App.ThemePack.CorkboardLabel</h2>
+                    <a class="hut-btn hut-btn-sm" href="corkboard" style="text-decoration: none;">Open Board →</a>
                 </div>
-            }
-        </section>
+                @{
+                    var notes = App.State.Notes
+                        .Where(n => _selectedMemberId is null || n.AuthorMemberId == _selectedMemberId || n.AuthorMemberId is null)
+                        .OrderByDescending(n => n.IsPinned)
+                        .ThenByDescending(n => n.CreatedAtUtc)
+                        .Take(2)
+                        .ToList();
+                }
+                @foreach (var note in notes)
+                {
+                    var author = App.GetMember(note.AuthorMemberId);
+                    <div class="hut-note-card" style="background: @note.ColorHex; margin-bottom: 10px; min-height: auto;">
+                        <div style="font-weight: 600;">@note.Content</div>
+                        @if (!string.IsNullOrWhiteSpace(note.DrawingDataUrl))
+                        {
+                            <img src="@note.DrawingDataUrl" alt="Doodle" style="max-height: 120px; border-radius: 10px; background: #fff;" />
+                        }
+                        <div style="font-size: 0.78rem; opacity: 0.7;">
+                            @(author is not null ? $"{author.Avatar} {author.Name}" : "Family") · @note.CreatedAtUtc.ToLocalTime().ToString("ddd HH:mm")
+                        </div>
+                    </div>
+                }
+            </section>
+        }
     </div>
 </div>
+
+@if (_showCustomizeModal)
+{
+    <div class="hut-modal-backdrop" @onclick="CloseCustomizeModal">
+        <div class="hut-modal" style="max-width: 480px;" @onclick:stopPropagation="true">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">⚙️ Customize Home Screen</h2>
+                <button type="button" class="hut-btn hut-btn-sm" @onclick="CloseCustomizeModal">✕ Close</button>
+            </div>
+
+            @if (!_customizeUnlocked)
+            {
+                <p class="hut-muted" style="margin-top: 0;">Enter any parent's personal PIN to choose what is displayed on the Home Screen (Demo: Matt = <code>1111</code>, Sarah = <code>2222</code>).</p>
+                <div style="display: flex; gap: 8px;">
+                    <input class="hut-input" type="password" inputmode="numeric" maxlength="8" placeholder="Parent PIN"
+                           @bind="_parentPinInput" @onkeydown="HandleCustomizePinKeyDown" />
+                    <button type="button" class="hut-btn hut-btn-primary" @onclick="VerifyCustomizePin">Unlock</button>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_parentPinError))
+                {
+                    <div style="color: var(--hut-danger); font-weight: 700; margin-top: 8px; font-size: 0.85rem;">@_parentPinError</div>
+                }
+            }
+            else
+            {
+                var w = App.State.Settings.HomeWidgets;
+                <p class="hut-muted" style="margin-top: 0;">Select which cards are visible on the Home Screen:</p>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowSchedule" @onchange="e => ToggleWidgetAsync(x => x.ShowSchedule = e.Value is true)" />
+                        📅 Today &amp; Coming Up Schedule
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowCountdowns" @onchange="e => ToggleWidgetAsync(x => x.ShowCountdowns = e.Value is true)" />
+                        ⏳ Event Countdowns
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowDinner" @onchange="e => ToggleWidgetAsync(x => x.ShowDinner = e.Value is true)" />
+                        🍽️ Tonight's Dinner
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowChores" @onchange="e => ToggleWidgetAsync(x => x.ShowChores = e.Value is true)" />
+                        ✅ Today's Chores
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowKitchenTimers" @onchange="e => ToggleWidgetAsync(x => x.ShowKitchenTimers = e.Value is true)" />
+                        ⏱️ Kitchen Timers
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowRoutines" @onchange="e => ToggleWidgetAsync(x => x.ShowRoutines = e.Value is true)" />
+                        🎒 Guided Routines
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowBirthdays" @onchange="e => ToggleWidgetAsync(x => x.ShowBirthdays = e.Value is true)" />
+                        🎂 Upcoming Birthdays &amp; Gift Vault
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowQuickPings" @onchange="e => ToggleWidgetAsync(x => x.ShowQuickPings = e.Value is true)" />
+                        📣 Quick Family Pings
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@w.ShowCorkboard" @onchange="e => ToggleWidgetAsync(x => x.ShowCorkboard = e.Value is true)" />
+                        📌 Family Corkboard Notes
+                    </label>
+                </div>
+            }
+        </div>
+    </div>
+}
 
 @code {
     private bool _hideStandaloneNotice;
     private bool _ingredientsAdded;
     private bool _showCompletedChores;
+    private Guid? _selectedMemberId;
+    private bool _showCustomizeModal;
+    private bool _customizeUnlocked;
+    private string _parentPinInput = string.Empty;
+    private string? _parentPinError;
     private readonly HashSet<Guid> _slidingIds = [];
     private string _customTimerLabel = string.Empty;
     private int _customTimerMinutes = 15;
 
     protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void ToggleMemberSelection(Guid memberId)
+    {
+        _selectedMemberId = _selectedMemberId == memberId ? null : memberId;
+    }
+
+    private void OpenCustomizeModal()
+    {
+        var hasParentPin = App.State.Members.Any(m => m.Role == MemberRole.Parent && !string.IsNullOrWhiteSpace(m.PersonalPin));
+        _customizeUnlocked = !hasParentPin;
+        _parentPinInput = string.Empty;
+        _parentPinError = null;
+        _showCustomizeModal = true;
+    }
+
+    private void CloseCustomizeModal()
+    {
+        _showCustomizeModal = false;
+        _customizeUnlocked = false;
+        _parentPinInput = string.Empty;
+        _parentPinError = null;
+    }
+
+    private void HandleCustomizePinKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") VerifyCustomizePin();
+    }
+
+    private void VerifyCustomizePin()
+    {
+        var pin = _parentPinInput.Trim();
+        var validParent = App.State.Members.Any(m =>
+            m.Role == MemberRole.Parent &&
+            !string.IsNullOrWhiteSpace(m.PersonalPin) &&
+            string.Equals(m.PersonalPin, pin, StringComparison.Ordinal));
+
+        if (validParent)
+        {
+            _customizeUnlocked = true;
+            _parentPinInput = string.Empty;
+            _parentPinError = null;
+        }
+        else
+        {
+            _parentPinError = "Incorrect parent PIN.";
+        }
+    }
+
+    private async Task ToggleWidgetAsync(Action<HomeWidgetConfig> update)
+    {
+        update(App.State.Settings.HomeWidgets);
+        await App.SaveAsync();
+    }
 
     private async Task HandleChoreTickAsync(ChoreItem chore)
     {

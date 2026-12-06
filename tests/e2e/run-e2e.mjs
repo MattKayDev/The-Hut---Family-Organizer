@@ -104,6 +104,29 @@ try {
     await page.waitForSelector('text=Added: milk, eggs, bread');
     await page.locator('.hut-modal button:has-text("✕")').click();
 
+    // Home Screen Member Filter ("Leo" vs "Everyone") & Parent Customize Home
+    await page.getByRole('button', { name: /🦊 Leo/ }).click();
+    await page.waitForSelector('text=Leo\'s Schedule');
+    await page.waitForSelector('text=Leo\'s Chores');
+    await page.getByRole('button', { name: '🏡 Everyone' }).click();
+    await page.waitForSelector('text=Today & Coming Up');
+
+    await page.getByRole('button', { name: '⚙️ Customize Home' }).click();
+    await page.getByPlaceholder('Parent PIN').fill('1111');
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+    const timersCheckbox = page.locator('.hut-modal label:has-text("Kitchen Timers") input[type="checkbox"]');
+    await timersCheckbox.uncheck();
+    await page.getByRole('button', { name: '✕ Close' }).click();
+    assert.equal(await page.locator('h2:has-text("Kitchen Timers")').count(), 0, 'Kitchen Timers card should be hidden when unchecked');
+
+    // Re-enable Kitchen Timers so subsequent test works
+    await page.getByRole('button', { name: '⚙️ Customize Home' }).click();
+    await page.getByPlaceholder('Parent PIN').fill('1111');
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await page.locator('.hut-modal label:has-text("Kitchen Timers") input[type="checkbox"]').check();
+    await page.getByRole('button', { name: '✕ Close' }).click();
+    await page.waitForSelector('h2:has-text("Kitchen Timers")');
+
     // Per-Person PIN-Locked Gift Vault: Matt (1111) sees Matt's secret gift for Sarah, NOT Sarah's secret gift for Matt
     await page.getByRole('button', { name: '🎁 Private Gift Vault (PIN)' }).click();
     await page.getByPlaceholder('Enter PIN').fill('1111');
