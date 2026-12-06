@@ -194,8 +194,16 @@ try {
       assert.equal(applied, attr, `Seasonal theme ${label} did not apply data-theme="${attr}"`);
       const layer = page.locator(`.hut-seasonal-layer[data-seasonal="${attr}"]`);
       assert.equal(await layer.count(), 1, `Seasonal overlay missing for ${label}`);
-      const particleCount = await layer.locator('.hut-seasonal-particle').count();
-      assert.ok(particleCount >= 8, `Expected animated particles for ${label}, got ${particleCount}`);
+
+      const perchedCount = await layer.locator('.hut-seasonal-perch').count();
+      assert.ok(perchedCount >= 3, `Expected perched characters for ${label}, got ${perchedCount}`);
+
+      const fallingCount = await layer.locator('.hut-seasonal-particle').count();
+      if (attr === 'christmas' || attr === 'autumn') {
+        assert.ok(fallingCount >= 10, `Expected falling snow/leaves for ${label}, got ${fallingCount}`);
+      } else {
+        assert.equal(fallingCount, 0, `Only snow/leaves should fall — ${label} should have 0 falling particles`);
+      }
     }
 
     // Verify Christmas fairy lights render

@@ -951,22 +951,40 @@ input[type="checkbox"] {
     animation-name: hutSeasonalDrift;
 }
 
-.hut-seasonal-corner-badge {
+.hut-seasonal-perch {
     position: fixed;
-    right: 18px;
-    bottom: 18px;
-    font-size: 2rem;
-    opacity: 0.88;
-    animation: hutGentleBob 4s ease-in-out infinite;
+    font-size: 1.85rem;
+    opacity: 0.9;
+    user-select: none;
     filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2));
+    animation: hutGentleBob 4.5s ease-in-out infinite;
+}
+
+.hut-perch-br { right: 18px; bottom: 16px; }
+.hut-perch-bl { left: 108px; bottom: 16px; animation-delay: -1.5s; }
+.hut-perch-tr { right: 18px; top: 68px; font-size: 1.45rem; animation-delay: -0.8s; }
+.hut-perch-tl { left: 108px; top: 68px; font-size: 1.35rem; animation-delay: -2.2s; }
+
+@media (min-width: 1280px) {
+    .hut-perch-bl, .hut-perch-tl { left: 248px; }
 }
 
 @media (max-width: 767px) {
-    .hut-seasonal-corner-badge {
-        bottom: 76px;
-        right: 12px;
-        font-size: 1.55rem;
-    }
+    .hut-perch-br { bottom: 72px; right: 10px; font-size: 1.45rem; }
+    .hut-perch-bl { bottom: 72px; left: 10px; font-size: 1.45rem; }
+    .hut-perch-tr, .hut-perch-tl { display: none; }
+}
+
+.hut-spider-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.hut-spider {
+    font-size: 1.15rem;
+    animation: hutGentleBob 3s ease-in-out infinite;
 }
 
 .hut-christmas-lights {
