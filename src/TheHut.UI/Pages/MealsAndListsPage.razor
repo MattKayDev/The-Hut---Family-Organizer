@@ -1,0 +1,220 @@
+@page "/meals"
+@implements IDisposable
+@inject HutAppState App
+
+<div class="hut-grid-2">
+    <!-- Left: Weekly Meal Planner -->
+    <section class="hut-card">
+        <div class="hut-card-header">
+            <h1 class="hut-card-title" style="font-size: 1.35rem;">🍽️ Weekly Meal Plan</h1>
+            <button class="hut-btn hut-btn-primary hut-btn-sm" @onclick="OpenNewMealModal">+ Plan Meal</button>
+        </div>
+
+        @{
+            var today = DateOnly.FromDateTime(DateTime.Today);
+        }
+
+        @for (int i = 0; i < 7; i++)
+        {
+            var date = today.AddDays(i);
+            var dayMeals = App.State.Meals.Where(m => m.Date == date).OrderBy(m => m.Slot).ToList();
+
+            <div class="hut-row-item" style="flex-direction: column; align-items: stretch; border-left-color: @(i == 0 ? "var(--hut-accent)" : "var(--hut-sage)");">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <strong>@(i == 0 ? "Today" : date.ToString("dddd, d MMM"))</strong>
+                    <button class="hut-btn hut-btn-sm" @onclick="() => OpenNewMealModalForDate(date)">+ Add</button>
+                </div>
+
+                @if (dayMeals.Count == 0)
+                {
+                    <div class="hut-muted" style="font-size: 0.85rem;">Nothing planned yet</div>
+                }
+                else
+                {
+                    @foreach (var meal in dayMeals)
+                    {
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px dashed var(--hut-border); flex-wrap: wrap;">
+                            <div>
+                                <span class="hut-badge">@meal.Slot</span>
+                                <strong style="margin-left: 6px;">@meal.Title</strong>
+                                @if (!string.IsNullOrWhiteSpace(meal.IngredientsCsv))
+                                {
+                                    <div class="hut-muted" style="font-size: 0.8rem; margin-top: 2px;">@meal.IngredientsCsv</div>
+                                }
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                @if (!string.IsNullOrWhiteSpace(meal.IngredientsCsv))
+                                {
+                                    <button class="hut-btn hut-btn-sm hut-btn-sage" @onclick="() => App.PushMealIngredientsToGroceryAsync(meal)">
+                                        + Groceries
+                                    </button>
+                                }
+                                <button class="hut-btn hut-btn-sm" @onclick="() => DeleteMealAsync(meal)">✕</button>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        }
+    </section>
+
+    <!-- Right: Shared Real-Time Lists -->
+    <section class="hut-card">
+        <div class="hut-card-header">
+            <h2 class="hut-card-title" style="font-size: 1.35rem;">🛒 Shared Lists</h2>
+            <div class="hut-tabs">
+                <button class="hut-tab @(_listType == SharedListType.Grocery ? "active" : "")" @onclick="() => _listType = SharedListType.Grocery">Grocery</button>
+                <button class="hut-tab @(_listType == SharedListType.Todo ? "active" : "")" @onclick="() => _listType = SharedListType.Todo">To-Do</button>
+                <button class="hut-tab @(_listType == SharedListType.Packing ? "active" : "")" @onclick="() => _listType = SharedListType.Packing">Packing</button>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+            <input class="hut-input" placeholder="Add item to @_listType list..." @bind="_newItemTitle" @onkeydown="HandleKeyDown" />
+            <button class="hut-btn hut-btn-primary" @onclick="AddListItemAsync">Add</button>
+        </div>
+
+        @{
+            var items = App.State.ListItems
+                .Where(x => x.ListType == _listType)
+                .OrderBy(x => x.IsChecked)
+                .ThenBy(x => x.Category)
+                .ToList();
+        }
+
+        @if (items.Count == 0)
+        {
+            <p class="hut-muted">List is empty.</p>
+        }
+        else
+        {
+            @foreach (var item in items)
+            {
+                <div class="hut-row-item" style="border-left-color: @(item.IsChecked ? "var(--hut-border)" : "var(--hut-accent)"); opacity: @(item.IsChecked ? "0.6" : "1");">
+                    <button class="hut-check-circle @(item.IsChecked ? "done" : "")" @onclick="() => ToggleListItemAsync(item)">
+                        @(item.IsChecked ? "✓" : "")
+                    </button>
+                    <div style="flex: 1;">
+                        <div style="font-weight: 700; @(item.IsChecked ? "text-decoration: line-through;" : "")">@item.Title</div>
+                        <div class="hut-muted" style="font-size: 0.78rem;">@item.Category</div>
+                    </div>
+                    <button class="hut-btn hut-btn-sm" @onclick="() => RemoveListItemAsync(item)">✕</button>
+                </div>
+            }
+
+            @if (items.Any(x => x.IsChecked))
+            {
+                <button class="hut-btn hut-btn-sm" style="margin-top: 8px;" @onclick="ClearCheckedAsync">
+                    Clear Checked Items
+                </button>
+            }
+        }
+    </section>
+</div>
+
+@if (_showMealModal)
+{
+    <div class="hut-modal-backdrop" @onclick="() => _showMealModal = false">
+        <div class="hut-modal" @onclick:stopPropagation="true">
+            <h2 class="hut-card-title" style="margin-bottom: 14px;">Plan a Meal</h2>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Date</label>
+                    <input class="hut-input" type="date" @bind="_newMeal.Date" />
+                </div>
+                <div class="hut-field">
+                    <label>Meal Slot</label>
+                    <select class="hut-select" @bind="_newMeal.Slot">
+                        @foreach (var s in Enum.GetValues<MealSlot>())
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="hut-field">
+                <label>Dish Name</label>
+                <input class="hut-input" @bind="_newMeal.Title" placeholder="e.g. Spaghetti Bolognese" />
+            </div>
+            <div class="hut-field">
+                <label>Ingredients (comma separated — for 1-tap Grocery push)</label>
+                <input class="hut-input" @bind="_newMeal.IngredientsCsv" placeholder="Spaghetti, Minced beef, Passata, Onion, Garlic" />
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;">
+                <button class="hut-btn" @onclick="() => _showMealModal = false">Cancel</button>
+                <button class="hut-btn hut-btn-primary" @onclick="SaveMealAsync">Save Meal</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private SharedListType _listType = SharedListType.Grocery;
+    private string _newItemTitle = string.Empty;
+    private bool _showMealModal;
+    private MealEntry _newMeal = new();
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void OpenNewMealModal() => OpenNewMealModalForDate(DateOnly.FromDateTime(DateTime.Today));
+
+    private void OpenNewMealModalForDate(DateOnly date)
+    {
+        _newMeal = new MealEntry { HouseholdId = App.State.Household.Id, Date = date, Slot = MealSlot.Dinner };
+        _showMealModal = true;
+    }
+
+    private async Task SaveMealAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newMeal.Title)) return;
+        App.State.Meals.Add(_newMeal);
+        await App.SaveAsync();
+        _showMealModal = false;
+    }
+
+    private async Task DeleteMealAsync(MealEntry meal)
+    {
+        App.State.Meals.Remove(meal);
+        await App.SaveAsync();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AddListItemAsync();
+    }
+
+    private async Task AddListItemAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newItemTitle)) return;
+        App.State.ListItems.Add(new SharedListItem
+        {
+            HouseholdId = App.State.Household.Id,
+            ListType = _listType,
+            Title = _newItemTitle.Trim(),
+            Category = "Quick Add"
+        });
+        _newItemTitle = string.Empty;
+        await App.SaveAsync();
+    }
+
+    private async Task ToggleListItemAsync(SharedListItem item)
+    {
+        item.IsChecked = !item.IsChecked;
+        await App.SaveAsync();
+    }
+
+    private async Task RemoveListItemAsync(SharedListItem item)
+    {
+        App.State.ListItems.Remove(item);
+        await App.SaveAsync();
+    }
+
+    private async Task ClearCheckedAsync()
+    {
+        App.State.ListItems.RemoveAll(x => x.ListType == _listType && x.IsChecked);
+        await App.SaveAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

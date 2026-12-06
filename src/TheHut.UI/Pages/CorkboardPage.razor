@@ -1,0 +1,163 @@
+@page "/corkboard"
+@implements IDisposable
+@inject HutAppState App
+@inject IJSRuntime JS
+
+<div class="hut-card-header" style="margin-bottom: 14px;">
+    <h1 class="hut-card-title" style="font-size: 1.45rem;">📌 Family Corkboard</h1>
+</div>
+
+<div class="hut-grid-2">
+    <!-- Left: Create Note / Finger Drawing -->
+    <section class="hut-card">
+        <h2 class="hut-card-title" style="margin-bottom: 12px;">✍️ Leave a Note or Doodle</h2>
+
+        <div class="hut-field">
+            <label>From</label>
+            <select class="hut-select" @bind="_authorId">
+                <option value="">Whole Family</option>
+                @foreach (var m in App.State.Members)
+                {
+                    <option value="@m.Id">@m.Avatar @m.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="hut-field">
+            <label>Message</label>
+            <textarea class="hut-textarea" @bind="_noteText" placeholder="Write a quick message for the kitchen wall..."></textarea>
+        </div>
+
+        <div class="hut-field">
+            <label>Sticky Note Color</label>
+            <div style="display: flex; gap: 8px;">
+                @foreach (var col in _noteColors)
+                {
+                    <button type="button"
+                            @onclick="() => _noteColor = col"
+                            style="width: 34px; height: 34px; border-radius: 50%; background: @col; border: 3px solid @(_noteColor == col ? "var(--hut-text)" : "transparent"); cursor: pointer;">
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="hut-field">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <label style="margin: 0;">Finger-Drawing Pad (optional)</label>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    @foreach (var pen in _penColors)
+                    {
+                        <button type="button" @onclick="() => SetPenColorAsync(pen)"
+                                style="width: 24px; height: 24px; border-radius: 50%; background: @pen; border: 2px solid var(--hut-border); cursor: pointer;"></button>
+                    }
+                    <button class="hut-btn hut-btn-sm" @onclick="ClearCanvasAsync">Clear</button>
+                </div>
+            </div>
+            <canvas id="hut-doodle-canvas" class="hut-canvas" width="520" height="220"></canvas>
+        </div>
+
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="hut-btn hut-btn-primary" @onclick="() => PostNoteAsync(false)">Post Text Note</button>
+            <button class="hut-btn hut-btn-sage" @onclick="() => PostNoteAsync(true)">Post With Doodle</button>
+        </div>
+    </section>
+
+    <!-- Right: Notes Wall -->
+    <section>
+        <div class="hut-grid-auto">
+            @foreach (var note in App.State.Notes.OrderByDescending(n => n.IsPinned).ThenByDescending(n => n.CreatedAtUtc))
+            {
+                var author = App.GetMember(note.AuthorMemberId);
+                <div class="hut-note-card" style="background: @note.ColorHex;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.82rem; font-weight: 800;">
+                            @(author is not null ? $"{author.Avatar} {author.Name}" : "🏡 Family")
+                        </span>
+                        <div style="display: flex; gap: 6px;">
+                            <button class="hut-btn hut-btn-sm" style="min-height: 28px; padding: 2px 8px;" @onclick="() => TogglePinAsync(note)">
+                                @(note.IsPinned ? "📌" : "📍")
+                            </button>
+                            <button class="hut-btn hut-btn-sm" style="min-height: 28px; padding: 2px 8px;" @onclick="() => DeleteNoteAsync(note)">✕</button>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(note.Content))
+                    {
+                        <div style="font-weight: 600; white-space: pre-wrap;">@note.Content</div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(note.DrawingDataUrl))
+                    {
+                        <img src="@note.DrawingDataUrl" alt="Family Doodle" style="width: 100%; border-radius: 10px; background: #fff;" />
+                    }
+
+                    <div style="font-size: 0.75rem; opacity: 0.65; margin-top: auto;">
+                        @note.CreatedAtUtc.ToLocalTime().ToString("ddd d MMM, HH:mm")
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+</div>
+
+@code {
+    private readonly string[] _noteColors = ["#FEF3C7", "#DBEAFE", "#DCFCE7", "#FCE7F3", "#EDE9FE"];
+    private readonly string[] _penColors = ["#2C2420", "#D97757", "#2563EB", "#10B981", "#EC4899"];
+
+    private string _authorId = string.Empty;
+    private string _noteText = string.Empty;
+    private string _noteColor = "#FEF3C7";
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("hutInterop.initCanvas", "hut-doodle-canvas", "#2C2420");
+        }
+    }
+
+    private async Task SetPenColorAsync(string color) =>
+        await JS.InvokeVoidAsync("hutInterop.setCanvasColor", "hut-doodle-canvas", color);
+
+    private async Task ClearCanvasAsync() =>
+        await JS.InvokeVoidAsync("hutInterop.clearCanvas", "hut-doodle-canvas");
+
+    private async Task PostNoteAsync(bool includeDrawing)
+    {
+        string? drawing = includeDrawing
+            ? await JS.InvokeAsync<string?>("hutInterop.getCanvasDataUrl", "hut-doodle-canvas")
+            : null;
+
+        if (string.IsNullOrWhiteSpace(_noteText) && string.IsNullOrWhiteSpace(drawing)) return;
+
+        App.State.Notes.Add(new CorkboardNote
+        {
+            HouseholdId = App.State.Household.Id,
+            AuthorMemberId = Guid.TryParse(_authorId, out var g) ? g : null,
+            Content = _noteText.Trim(),
+            ColorHex = _noteColor,
+            DrawingDataUrl = drawing
+        });
+
+        _noteText = string.Empty;
+        if (includeDrawing) await ClearCanvasAsync();
+        await App.SaveAsync();
+    }
+
+    private async Task TogglePinAsync(CorkboardNote note)
+    {
+        note.IsPinned = !note.IsPinned;
+        await App.SaveAsync();
+    }
+
+    private async Task DeleteNoteAsync(CorkboardNote note)
+    {
+        App.State.Notes.Remove(note);
+        await App.SaveAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

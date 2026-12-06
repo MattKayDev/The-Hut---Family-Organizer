@@ -1,0 +1,82 @@
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.IsScreensaverActive && App.State.Photos.Count > 0)
+{
+    var photo = App.State.Photos[_index % App.State.Photos.Count];
+    var nextEvent = App.State.Events
+        .Where(e => e.EndLocal >= DateTime.Now)
+        .OrderBy(e => e.StartLocal)
+        .FirstOrDefault();
+
+    <div class="hut-screensaver" @onclick="App.CloseScreensaver">
+        <img class="hut-screensaver-img" src="@photo.ImageUrl" alt="@photo.Title" />
+        <div class="hut-screensaver-overlay">
+            <div>
+                <div class="hut-screensaver-clock">@DateTime.Now.ToString("HH:mm")</div>
+                <div style="font-size: 1.25rem; opacity: 0.9; margin-top: 6px;">
+                    @DateTime.Now.ToString("dddd, d MMMM")
+                    @if (App.Weather is not null)
+                    {
+                        <span> · @App.Weather.Icon @App.Weather.TemperatureC°C</span>
+                    }
+                </div>
+                <div style="font-size: 0.9rem; opacity: 0.75; margin-top: 10px;">
+                    📸 @photo.AlbumName — @photo.Title @(string.IsNullOrWhiteSpace(photo.Caption) ? "" : $"· {photo.Caption}")
+                </div>
+            </div>
+
+            <div style="text-align: right;">
+                @if (nextEvent is not null)
+                {
+                    <div style="background: rgba(255,255,255,0.14); backdrop-filter: blur(8px); padding: 14px 18px; border-radius: 16px;">
+                        <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.8;">Up Next</div>
+                        <div style="font-size: 1.15rem; font-weight: 800; margin-top: 4px;">@nextEvent.Title</div>
+                        <div style="font-size: 0.9rem; opacity: 0.85;">@nextEvent.StartLocal.ToString("ddd HH:mm")</div>
+                    </div>
+                }
+                <div style="font-size: 0.8rem; opacity: 0.65; margin-top: 10px;">Tap anywhere to wake The Hut</div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private int _index;
+    private PeriodicTimer? _timer;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnInitialized()
+    {
+        App.Changed += OnAppChanged;
+        _cts = new CancellationTokenSource();
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(12));
+        _ = RunSlideshowAsync(_cts.Token);
+    }
+
+    private async Task RunSlideshowAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (await _timer!.WaitForNextTickAsync(ct))
+            {
+                if (App.IsScreensaverActive && App.State.Photos.Count > 1)
+                {
+                    _index = (_index + 1) % App.State.Photos.Count;
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void OnAppChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        App.Changed -= OnAppChanged;
+        _cts?.Cancel();
+        _timer?.Dispose();
+        _cts?.Dispose();
+    }
+}

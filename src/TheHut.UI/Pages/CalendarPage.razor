@@ -1,0 +1,321 @@
+@page "/calendar"
+@implements IDisposable
+@inject HutAppState App
+
+<div class="hut-card-header" style="margin-bottom: 14px;">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h1 class="hut-card-title" style="font-size: 1.45rem;">📅 Family Calendar</h1>
+        <div class="hut-tabs">
+            <button class="hut-tab @(_view == "week" ? "active" : "")" @onclick='() => _view = "week"'>Week</button>
+            <button class="hut-tab @(_view == "month" ? "active" : "")" @onclick='() => _view = "month"'>Month</button>
+            <button class="hut-tab @(_view == "agenda" ? "active" : "")" @onclick='() => _view = "agenda"'>Agenda</button>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="hut-btn hut-btn-sm" @onclick="PrevPeriod">◀</button>
+        <button class="hut-btn hut-btn-sm" @onclick="GoToday">Today</button>
+        <button class="hut-btn hut-btn-sm" @onclick="NextPeriod">▶</button>
+        <button class="hut-btn hut-btn-primary" @onclick="OpenNewEventModal">+ Add Event</button>
+    </div>
+</div>
+
+<!-- Profile Filter Chips -->
+<div class="hut-chip-row">
+    @foreach (var m in App.State.Members)
+    {
+        var active = m.ShowInCalendar;
+        <button class="hut-chip @(active ? "selected" : "")"
+                style="border-color: @(active ? m.ColorHex : "transparent");"
+                @onclick="() => ToggleMemberFilter(m)">
+            <span>@m.Avatar</span>
+            <span>@m.Name</span>
+        </button>
+    }
+</div>
+
+@if (_view == "week")
+{
+    var weekStart = GetWeekStart(_anchorDate);
+    <div class="hut-card">
+        <div class="hut-card-header">
+            <div style="font-weight: 800;">@weekStart.ToString("d MMM") – @weekStart.AddDays(6).ToString("d MMM yyyy")</div>
+        </div>
+        <div class="hut-cal-week">
+            @for (int i = 0; i < 7; i++)
+            {
+                var day = weekStart.AddDays(i);
+                var dayEvents = GetEventsForDay(day);
+                <div class="hut-cal-day-col @(day.Date == DateTime.Today ? "today" : "")">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                        <span style="font-weight: 800; font-size: 0.9rem;">@day.ToString("ddd")</span>
+                        <span class="hut-badge">@day.Day</span>
+                    </div>
+                    @foreach (var ev in dayEvents)
+                    {
+                        var member = App.GetMember(ev.MemberId);
+                        var color = ev.CustomColorHex ?? member?.ColorHex ?? "#D97757";
+                        <div class="hut-cal-event-pill" style="background: @color;" @onclick="() => OpenEditEventModal(ev)">
+                            <div>@(ev.IsAllDay ? "All day" : ev.StartLocal.ToString("HH:mm"))</div>
+                            <div>@ev.Title</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (_view == "month")
+{
+    var firstOfMonth = new DateTime(_anchorDate.Year, _anchorDate.Month, 1);
+    var gridStart = GetWeekStart(firstOfMonth);
+    <div class="hut-card">
+        <div class="hut-card-header">
+            <div style="font-weight: 800; font-size: 1.15rem;">@firstOfMonth.ToString("MMMM yyyy")</div>
+        </div>
+        <div class="hut-cal-week" style="grid-template-columns: repeat(7, minmax(95px, 1fr));">
+            @for (int i = 0; i < 35; i++)
+            {
+                var day = gridStart.AddDays(i);
+                var inMonth = day.Month == _anchorDate.Month;
+                var dayEvents = GetEventsForDay(day);
+                <div class="hut-cal-day-col @(day.Date == DateTime.Today ? "today" : "")"
+                     style="min-height: 110px; opacity: @(inMonth ? "1" : "0.45");">
+                    <div style="font-weight: 800; font-size: 0.85rem;">@day.Day</div>
+                    @foreach (var ev in dayEvents.Take(3))
+                    {
+                        var member = App.GetMember(ev.MemberId);
+                        var color = ev.CustomColorHex ?? member?.ColorHex ?? "#D97757";
+                        <div class="hut-cal-event-pill" style="background: @color; padding: 4px 6px; font-size: 0.74rem;"
+                             @onclick="() => OpenEditEventModal(ev)">
+                            @ev.Title
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="hut-card">
+        <div class="hut-card-header">
+            <div style="font-weight: 800;">Upcoming Agenda</div>
+        </div>
+        @{
+            var agenda = FilteredEvents()
+                .Where(e => e.EndLocal.Date >= DateTime.Today)
+                .OrderBy(e => e.StartLocal)
+                .ToList();
+        }
+        @if (agenda.Count == 0)
+        {
+            <p class="hut-muted">No upcoming events for the selected profiles.</p>
+        }
+        else
+        {
+            @foreach (var ev in agenda)
+            {
+                var member = App.GetMember(ev.MemberId);
+                var color = ev.CustomColorHex ?? member?.ColorHex ?? "#D97757";
+                <div class="hut-row-item" style="border-left-color: @color; cursor: pointer;" @onclick="() => OpenEditEventModal(ev)">
+                    <div style="min-width: 96px; font-weight: 800; font-size: 0.85rem; color: var(--hut-text-muted);">
+                        @ev.StartLocal.ToString("ddd d MMM")<br />
+                        @(ev.IsAllDay ? "All day" : $"{ev.StartLocal:HH:mm}–{ev.EndLocal:HH:mm}")
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="font-weight: 800;">@ev.Title</div>
+                        @if (!string.IsNullOrWhiteSpace(ev.Location))
+                        {
+                            <div class="hut-muted" style="font-size: 0.82rem;">📍 @ev.Location</div>
+                        }
+                    </div>
+                    @if (ev.ShowCountdown)
+                    {
+                        <span class="hut-badge">⏳ Countdown</span>
+                    }
+                    @if (member is not null)
+                    {
+                        <span class="hut-badge">@member.Avatar @member.Name</span>
+                    }
+                </div>
+            }
+        }
+    </div>
+}
+
+@if (_editingEvent is not null)
+{
+    <div class="hut-modal-backdrop" @onclick="CloseModal">
+        <div class="hut-modal" @onclick:stopPropagation="true">
+            <h2 class="hut-card-title" style="margin-bottom: 16px;">@(_isNewEvent ? "New Family Event" : "Edit Event")</h2>
+
+            <div class="hut-field">
+                <label>Title</label>
+                <input class="hut-input" @bind="_editingEvent.Title" placeholder="e.g. Swimming Lesson" />
+            </div>
+
+            <div class="hut-field">
+                <label>Family Member</label>
+                <select class="hut-select" @bind="_selectedMemberIdString">
+                    <option value="">Whole Family</option>
+                    @foreach (var m in App.State.Members)
+                    {
+                        <option value="@m.Id">@m.Avatar @m.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Start Date</label>
+                    <input class="hut-input" type="date" @bind="_editStartDate" />
+                </div>
+                <div class="hut-field">
+                    <label>Start Time</label>
+                    <input class="hut-input" type="time" @bind="_editStartTime" disabled="@_editingEvent.IsAllDay" />
+                </div>
+            </div>
+
+            <div class="hut-field">
+                <label>Location (optional)</label>
+                <input class="hut-input" @bind="_editingEvent.Location" placeholder="Where is it?" />
+            </div>
+
+            <div class="hut-field">
+                <label>Recurrence</label>
+                <select class="hut-select" @bind="_editingEvent.Recurrence">
+                    @foreach (var r in Enum.GetValues<EventRecurrence>())
+                    {
+                        <option value="@r">@r</option>
+                    }
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 18px; margin: 12px 0 18px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 8px; font-weight: 700;">
+                    <input type="checkbox" @bind="_editingEvent.IsAllDay" /> All Day
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; font-weight: 700;">
+                    <input type="checkbox" @bind="_editingEvent.ShowCountdown" /> Show on Countdown Widget
+                </label>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; gap: 10px;">
+                @if (!_isNewEvent)
+                {
+                    <button class="hut-btn" style="color: var(--hut-danger);" @onclick="DeleteEventAsync">Delete</button>
+                }
+                else
+                {
+                    <div></div>
+                }
+                <div style="display: flex; gap: 8px;">
+                    <button class="hut-btn" @onclick="CloseModal">Cancel</button>
+                    <button class="hut-btn hut-btn-primary" @onclick="SaveEventAsync">Save Event</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string _view = "week";
+    private DateTime _anchorDate = DateTime.Today;
+    private CalendarEvent? _editingEvent;
+    private bool _isNewEvent;
+    private string _selectedMemberIdString = string.Empty;
+    private DateOnly _editStartDate = DateOnly.FromDateTime(DateTime.Today);
+    private TimeOnly _editStartTime = new(9, 0);
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private IEnumerable<CalendarEvent> FilteredEvents() =>
+        App.State.Events.Where(e =>
+            e.MemberId is null || (App.GetMember(e.MemberId)?.ShowInCalendar ?? true));
+
+    private List<CalendarEvent> GetEventsForDay(DateTime day)
+    {
+        return FilteredEvents()
+            .Where(e => OccursOnDay(e, day.Date))
+            .OrderBy(e => e.StartLocal.TimeOfDay)
+            .ToList();
+    }
+
+    private static bool OccursOnDay(CalendarEvent ev, DateTime day)
+    {
+        var startDate = ev.StartLocal.Date;
+        if (day < startDate) return false;
+        if (ev.Recurrence == EventRecurrence.None)
+            return day >= startDate && day <= ev.EndLocal.Date;
+
+        return ev.Recurrence switch
+        {
+            EventRecurrence.Daily => true,
+            EventRecurrence.Weekly => day.DayOfWeek == startDate.DayOfWeek,
+            EventRecurrence.Monthly => day.Day == startDate.Day,
+            EventRecurrence.Yearly => day.Month == startDate.Month && day.Day == startDate.Day,
+            _ => false
+        };
+    }
+
+    private static DateTime GetWeekStart(DateTime date)
+    {
+        var diff = (7 + (date.DayOfWeek - DayOfWeek.Monday)) % 7;
+        return date.Date.AddDays(-diff);
+    }
+
+    private void PrevPeriod() => _anchorDate = _view == "month" ? _anchorDate.AddMonths(-1) : _anchorDate.AddDays(-7);
+    private void NextPeriod() => _anchorDate = _view == "month" ? _anchorDate.AddMonths(1) : _anchorDate.AddDays(7);
+    private void GoToday() => _anchorDate = DateTime.Today;
+
+    private async Task ToggleMemberFilter(FamilyMember member)
+    {
+        member.ShowInCalendar = !member.ShowInCalendar;
+        await App.SaveAsync();
+    }
+
+    private void OpenNewEventModal()
+    {
+        _isNewEvent = true;
+        _editingEvent = new CalendarEvent { HouseholdId = App.State.Household.Id };
+        _selectedMemberIdString = string.Empty;
+        _editStartDate = DateOnly.FromDateTime(_anchorDate);
+        _editStartTime = new TimeOnly(9, 0);
+    }
+
+    private void OpenEditEventModal(CalendarEvent ev)
+    {
+        _isNewEvent = false;
+        _editingEvent = ev;
+        _selectedMemberIdString = ev.MemberId?.ToString() ?? string.Empty;
+        _editStartDate = DateOnly.FromDateTime(ev.StartLocal);
+        _editStartTime = TimeOnly.FromDateTime(ev.StartLocal);
+    }
+
+    private void CloseModal() => _editingEvent = null;
+
+    private async Task SaveEventAsync()
+    {
+        if (_editingEvent is null || string.IsNullOrWhiteSpace(_editingEvent.Title)) return;
+
+        _editingEvent.MemberId = Guid.TryParse(_selectedMemberIdString, out var g) ? g : null;
+        _editingEvent.StartLocal = _editStartDate.ToDateTime(_editingEvent.IsAllDay ? TimeOnly.MinValue : _editStartTime);
+        _editingEvent.EndLocal = _editingEvent.IsAllDay ? _editingEvent.StartLocal.AddDays(1).AddMinutes(-1) : _editingEvent.StartLocal.AddHours(1);
+
+        if (_isNewEvent) App.State.Events.Add(_editingEvent);
+        await App.SaveAsync();
+        _editingEvent = null;
+    }
+
+    private async Task DeleteEventAsync()
+    {
+        if (_editingEvent is null) return;
+        App.State.Events.Remove(_editingEvent);
+        await App.SaveAsync();
+        _editingEvent = null;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

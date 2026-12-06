@@ -1,0 +1,628 @@
+:root,
+[data-theme="warm"] {
+    --hut-bg: #FAF6F0;
+    --hut-surface: #FFFFFF;
+    --hut-surface-soft: #F3ECE2;
+    --hut-border: #E8DDD0;
+    --hut-text: #2C2420;
+    --hut-text-muted: #786A60;
+    --hut-accent: #D97757;
+    --hut-accent-hover: #C46242;
+    --hut-sage: #5B8E7D;
+    --hut-amber: #E9A84C;
+    --hut-danger: #C95B5B;
+    --hut-shadow: 0 4px 18px rgba(44, 36, 32, 0.06);
+    --hut-radius: 18px;
+}
+
+[data-theme="light"] {
+    --hut-bg: #F4F6F9;
+    --hut-surface: #FFFFFF;
+    --hut-surface-soft: #EBF0F5;
+    --hut-border: #DCE3EC;
+    --hut-text: #1E293B;
+    --hut-text-muted: #64748B;
+    --hut-accent: #2563EB;
+    --hut-accent-hover: #1D4ED8;
+    --hut-sage: #10B981;
+    --hut-amber: #F59E0B;
+    --hut-danger: #EF4444;
+    --hut-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    --hut-radius: 18px;
+}
+
+[data-theme="dark"] {
+    --hut-bg: #151311;
+    --hut-surface: #211E1B;
+    --hut-surface-soft: #2B2723;
+    --hut-border: #36302B;
+    --hut-text: #F5EFEA;
+    --hut-text-muted: #A6988D;
+    --hut-accent: #E28768;
+    --hut-accent-hover: #ED9A7E;
+    --hut-sage: #6FA694;
+    --hut-amber: #F0B45B;
+    --hut-danger: #E07070;
+    --hut-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    --hut-radius: 18px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--hut-bg);
+    color: var(--hut-text);
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+}
+
+/* App Shell — Tablet-First */
+.hut-shell {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    min-height: 100dvh;
+}
+
+@media (min-width: 1280px) {
+    .hut-shell {
+        grid-template-columns: 230px 1fr;
+    }
+}
+
+.hut-rail {
+    background: var(--hut-surface);
+    border-right: 1px solid var(--hut-border);
+    display: flex;
+    flex-direction: column;
+    padding: 16px 10px;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    z-index: 20;
+}
+
+.hut-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 8px 18px;
+    font-weight: 800;
+    font-size: 1.15rem;
+    color: var(--hut-text);
+    text-decoration: none;
+}
+
+@media (min-width: 1280px) {
+    .hut-brand { justify-content: flex-start; padding-left: 14px; }
+}
+
+.hut-brand-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--hut-accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+}
+
+.hut-brand-text { display: none; }
+@media (min-width: 1280px) { .hut-brand-text { display: inline; } }
+
+.hut-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 8px 6px;
+    border-radius: 14px;
+    color: var(--hut-text-muted);
+    text-decoration: none;
+    font-size: 0.72rem;
+    font-weight: 600;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+}
+
+@media (min-width: 1280px) {
+    .hut-nav-item {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 12px 14px;
+        min-height: 48px;
+        font-size: 0.95rem;
+    }
+}
+
+.hut-nav-item:hover { background: var(--hut-surface-soft); color: var(--hut-text); }
+.hut-nav-item.active {
+    background: color-mix(in srgb, var(--hut-accent) 16%, transparent);
+    color: var(--hut-accent);
+}
+.hut-nav-icon { font-size: 1.35rem; line-height: 1; }
+
+.hut-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-bottom: 24px;
+}
+
+/* Top Bar */
+.hut-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 22px;
+    background: var(--hut-bg);
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    flex-wrap: wrap;
+}
+
+.hut-clock-group {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.hut-clock {
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.hut-date-label {
+    font-size: 0.95rem;
+    color: var(--hut-text-muted);
+    font-weight: 600;
+}
+
+.hut-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.hut-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--hut-surface);
+    border: 1px solid var(--hut-border);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--hut-text);
+    box-shadow: var(--hut-shadow);
+}
+
+.hut-pill-btn {
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+}
+.hut-pill-btn:hover { background: var(--hut-surface-soft); }
+.hut-pill-btn:active { transform: scale(0.97); }
+
+/* Mobile Bottom Nav (< 768px) */
+.hut-bottom-nav { display: none; }
+
+@media (max-width: 767px) {
+    .hut-shell { grid-template-columns: 1fr; }
+    .hut-rail { display: none; }
+    .hut-main { padding-bottom: 84px; }
+    .hut-topbar { padding: 12px 16px; }
+    .hut-clock { font-size: 1.35rem; }
+    .hut-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: var(--hut-surface);
+        border-top: 1px solid var(--hut-border);
+        padding: 6px 4px env(safe-area-inset-bottom, 6px);
+        z-index: 30;
+    }
+    .hut-bottom-nav .hut-nav-item {
+        min-height: 52px;
+        font-size: 0.65rem;
+        padding: 4px 2px;
+    }
+}
+
+/* Content Area & Cards */
+.hut-content {
+    padding: 0 22px 24px;
+    max-width: 1500px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+@media (max-width: 767px) {
+    .hut-content { padding: 0 14px 16px; }
+}
+
+.hut-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--hut-amber) 16%, var(--hut-surface));
+    border: 1px solid color-mix(in srgb, var(--hut-amber) 45%, transparent);
+    margin-bottom: 18px;
+    font-size: 0.9rem;
+    flex-wrap: wrap;
+}
+
+.hut-grid-2 {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 18px;
+}
+
+.hut-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.hut-grid-auto {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 1024px) {
+    .hut-grid-2 { grid-template-columns: 1fr; }
+    .hut-grid-3 { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+    .hut-grid-3 { grid-template-columns: 1fr; }
+}
+
+.hut-card {
+    background: var(--hut-surface);
+    border: 1px solid var(--hut-border);
+    border-radius: var(--hut-radius);
+    padding: 18px 20px;
+    box-shadow: var(--hut-shadow);
+}
+
+.hut-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.hut-card-title {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Buttons & Inputs — Touch Friendly (>= 44-48px) */
+.hut-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--hut-border);
+    background: var(--hut-surface);
+    color: var(--hut-text);
+    font-weight: 700;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+}
+.hut-btn:hover { background: var(--hut-surface-soft); }
+.hut-btn:active { transform: scale(0.98); }
+
+.hut-btn-primary {
+    background: var(--hut-accent);
+    color: #fff;
+    border-color: transparent;
+}
+.hut-btn-primary:hover { background: var(--hut-accent-hover); color: #fff; }
+
+.hut-btn-sage {
+    background: var(--hut-sage);
+    color: #fff;
+    border-color: transparent;
+}
+
+.hut-btn-sm {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 0.84rem;
+    border-radius: 10px;
+}
+
+.hut-input, .hut-select, .hut-textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--hut-border);
+    background: var(--hut-bg);
+    color: var(--hut-text);
+    font-size: 0.95rem;
+    font-family: inherit;
+}
+
+.hut-textarea { min-height: 84px; resize: vertical; }
+
+.hut-tabs {
+    display: inline-flex;
+    background: var(--hut-surface-soft);
+    padding: 4px;
+    border-radius: 12px;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.hut-tab {
+    min-height: 38px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--hut-text-muted);
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+.hut-tab.active {
+    background: var(--hut-surface);
+    color: var(--hut-text);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Profile Filter Chips */
+.hut-chip-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.hut-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background: var(--hut-surface);
+    color: var(--hut-text);
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    box-shadow: var(--hut-shadow);
+    opacity: 0.55;
+}
+.hut-chip.selected { opacity: 1; }
+
+/* Event & Chore Rows */
+.hut-row-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--hut-bg);
+    border-left: 5px solid var(--hut-accent);
+    margin-bottom: 10px;
+    transition: transform 0.1s ease;
+}
+
+.hut-check-circle {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2.5px solid var(--hut-border);
+    background: var(--hut-surface);
+    display: grid;
+    place-items: center;
+    font-size: 1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+}
+.hut-check-circle.done {
+    background: var(--hut-sage);
+    border-color: var(--hut-sage);
+    color: #fff;
+}
+
+/* Calendar Week / Month Grid */
+.hut-cal-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(120px, 1fr));
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+}
+
+.hut-cal-day-col {
+    background: var(--hut-bg);
+    border: 1px solid var(--hut-border);
+    border-radius: 14px;
+    padding: 10px;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.hut-cal-day-col.today {
+    border-color: var(--hut-accent);
+    background: color-mix(in srgb, var(--hut-accent) 6%, var(--hut-surface));
+}
+
+.hut-cal-event-pill {
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* Progress Bar (Burrow Room Gauge) */
+.hut-progress-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--hut-surface-soft);
+    overflow: hidden;
+    margin: 8px 0;
+}
+.hut-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--hut-sage);
+    transition: width 0.25s ease;
+}
+
+/* Sticky Notes & Canvas */
+.hut-note-card {
+    padding: 16px;
+    border-radius: 16px;
+    color: #2C2420;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 140px;
+}
+
+.hut-canvas {
+    width: 100%;
+    height: 220px;
+    background: #FFFDF9;
+    border: 2px dashed var(--hut-border);
+    border-radius: 14px;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+/* Screensaver Fullscreen Overlay */
+.hut-screensaver {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #0B0A09;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.hut-screensaver-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: hutKenBurns 18s ease-in-out infinite alternate;
+    opacity: 0.88;
+}
+
+@keyframes hutKenBurns {
+    from { transform: scale(1.0); }
+    to { transform: scale(1.09); }
+}
+
+.hut-screensaver-overlay {
+    position: relative;
+    z-index: 2;
+    padding: 36px 44px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.hut-screensaver-clock {
+    font-size: clamp(3rem, 7vw, 5.5rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+
+/* Modal */
+.hut-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+}
+.hut-modal {
+    background: var(--hut-surface);
+    border-radius: 20px;
+    padding: 22px;
+    max-width: 520px;
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.hut-field { margin-bottom: 12px; }
+.hut-field label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--hut-text-muted);
+    margin-bottom: 5px;
+}
+
+.hut-muted { color: var(--hut-text-muted); font-size: 0.88rem; }
+.hut-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--hut-surface-soft);
+    color: var(--hut-text);
+}

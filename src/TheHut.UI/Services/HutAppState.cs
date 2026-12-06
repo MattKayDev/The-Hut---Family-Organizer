@@ -1,0 +1,372 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.JSInterop;
+using TheHut.Shared.Abstractions;
+using TheHut.Shared.Models;
+
+namespace TheHut.UI.Services;
+
+public class HutAppState : IAsyncDisposable
+{
+    private readonly IHutDataStore _store;
+    private readonly IJSRuntime _js;
+    private readonly HttpClient _http;
+
+    private CancellationTokenSource? _cts;
+    private DotNetObjectReference<HutAppState>? _dotNetRef;
+
+    public HutStateSnapshot State { get; private set; } = new();
+    public WeatherSnapshot? Weather { get; private set; }
+    public List<KitchenTimer> Timers { get; } = [];
+    public bool IsInitialized { get; private set; }
+    public bool IsScreensaverActive { get; private set; }
+    public bool WakeLockActive { get; private set; }
+    public bool IsStandaloneMode => _store.IsStandaloneMode;
+    public DateTime? LastPollAtLocal { get; private set; }
+    public string? LastImmichStatus { get; private set; }
+
+    public event Action? Changed;
+
+    public HutAppState(IHutDataStore store, IJSRuntime js, HttpClient http)
+    {
+        _store = store;
+        _js = js;
+        _http = http;
+        _store.OnStateChanged += NotifyChanged;
+    }
+
+    public async Task InitializeAsync()
+    {
+        if (IsInitialized) return;
+
+        State = await _store.GetSnapshotAsync();
+        IsInitialized = true;
+
+        await ApplyThemeAndDeviceSettingsAsync();
+        StartBackgroundLoops();
+        _ = RefreshExternalDataAsync();
+        NotifyChanged();
+    }
+
+    public async Task SaveAsync()
+    {
+        await _store.SaveSnapshotAsync(State);
+        await ApplyThemeAndDeviceSettingsAsync();
+        NotifyChanged();
+    }
+
+    public async Task ResetDemoAsync()
+    {
+        await _store.ResetToDemoDataAsync();
+        State = await _store.GetSnapshotAsync();
+        await ApplyThemeAndDeviceSettingsAsync();
+        NotifyChanged();
+    }
+
+    public async Task ExportBackupAsync()
+    {
+        var json = await _store.ExportJsonAsync();
+        var fileName = $"the-hut-backup-{DateTime.Now:yyyyMMdd-HHmm}.json";
+        await _js.InvokeVoidAsync("hutInterop.downloadFile", fileName, json);
+    }
+
+    public async Task ImportBackupAsync(string json)
+    {
+        await _store.ImportJsonAsync(json);
+        State = await _store.GetSnapshotAsync();
+        await ApplyThemeAndDeviceSettingsAsync();
+        NotifyChanged();
+    }
+
+    public async Task ApplyThemeAndDeviceSettingsAsync()
+    {
+        try
+        {
+            await _js.InvokeVoidAsync("hutInterop.setTheme", State.Settings.Theme.ToString());
+            WakeLockActive = await _js.InvokeAsync<bool>("hutInterop.setWakeLock", State.Settings.KeepScreenAwake);
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            await _js.InvokeVoidAsync("hutInterop.configureIdle", _dotNetRef, State.Settings.ScreensaverIdleMinutes);
+        }
+        catch
+        {
+            // Ignore during prerender or restricted contexts
+        }
+    }
+
+    [JSInvokable]
+    public void OnIdleTimeoutReached()
+    {
+        if (State.Photos.Count > 0 && !IsScreensaverActive)
+        {
+            IsScreensaverActive = true;
+            NotifyChanged();
+        }
+    }
+
+    public void OpenScreensaver()
+    {
+        IsScreensaverActive = true;
+        NotifyChanged();
+    }
+
+    public void CloseScreensaver()
+    {
+        IsScreensaverActive = false;
+        NotifyChanged();
+    }
+
+    public void AddTimer(string label, int minutes)
+    {
+        var total = Math.Max(10, minutes * 60);
+        Timers.Add(new KitchenTimer
+        {
+            Label = string.IsNullOrWhiteSpace(label) ? $"{minutes}m Timer" : label.Trim(),
+            TotalSeconds = total,
+            RemainingSeconds = total,
+            IsRunning = true
+        });
+        NotifyChanged();
+    }
+
+    public void ToggleTimer(Guid id)
+    {
+        var t = Timers.FirstOrDefault(x => x.Id == id);
+        if (t is null) return;
+        if (t.IsFinished)
+        {
+            t.RemainingSeconds = t.TotalSeconds;
+            t.IsRunning = true;
+        }
+        else
+        {
+            t.IsRunning = !t.IsRunning;
+        }
+        NotifyChanged();
+    }
+
+    public void RemoveTimer(Guid id)
+    {
+        Timers.RemoveAll(x => x.Id == id);
+        NotifyChanged();
+    }
+
+    public FamilyMember? GetMember(Guid? id) => id is null ? null : State.Members.FirstOrDefault(m => m.Id == id);
+    public Room? GetRoom(Guid? id) => id is null ? null : State.Rooms.FirstOrDefault(r => r.Id == id);
+
+    public async Task ToggleChoreAsync(ChoreItem chore)
+    {
+        if (chore.Cadence == ChoreCadence.OnDemand)
+        {
+            chore.LastCompletedUtc = DateTime.UtcNow;
+            chore.TotalCompletions++;
+            if (chore.AssignedMemberId is Guid mId)
+            {
+                chore.LastCompletedByMemberId = mId;
+                var member = GetMember(mId);
+                if (member is not null && chore.StarReward > 0)
+                    member.StarsBalance += chore.StarReward;
+            }
+        }
+        else
+        {
+            chore.IsCompletedForCycle = !chore.IsCompletedForCycle;
+            var member = GetMember(chore.AssignedMemberId);
+            if (chore.IsCompletedForCycle)
+            {
+                chore.LastCompletedUtc = DateTime.UtcNow;
+                chore.LastCompletedByMemberId = chore.AssignedMemberId;
+                chore.TotalCompletions++;
+                if (member is not null && chore.StarReward > 0)
+                    member.StarsBalance += chore.StarReward;
+            }
+            else if (member is not null && chore.StarReward > 0)
+            {
+                member.StarsBalance = Math.Max(0, member.StarsBalance - chore.StarReward);
+            }
+        }
+        await SaveAsync();
+    }
+
+    public async Task<bool> RedeemRewardAsync(FamilyMember member, RewardItem reward)
+    {
+        if (member.StarsBalance < reward.StarCost) return false;
+        member.StarsBalance -= reward.StarCost;
+        await SaveAsync();
+        return true;
+    }
+
+    public async Task PushMealIngredientsToGroceryAsync(MealEntry meal)
+    {
+        if (string.IsNullOrWhiteSpace(meal.IngredientsCsv)) return;
+        var items = meal.IngredientsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var item in items)
+        {
+            var exists = State.ListItems.Any(x =>
+                x.ListType == SharedListType.Grocery &&
+                !x.IsChecked &&
+                x.Title.Equals(item, StringComparison.OrdinalIgnoreCase));
+            if (!exists)
+            {
+                State.ListItems.Add(new SharedListItem
+                {
+                    HouseholdId = State.Household.Id,
+                    ListType = SharedListType.Grocery,
+                    Category = meal.Title,
+                    Title = item
+                });
+            }
+        }
+        await SaveAsync();
+    }
+
+    public async Task RefreshExternalDataAsync()
+    {
+        await FetchWeatherAsync();
+        if (!string.IsNullOrWhiteSpace(State.Settings.ImmichServerUrl) &&
+            !string.IsNullOrWhiteSpace(State.Settings.ImmichApiKey) &&
+            !string.IsNullOrWhiteSpace(State.Settings.ImmichAlbumId))
+        {
+            await SyncImmichAlbumAsync();
+        }
+        LastPollAtLocal = DateTime.Now;
+        NotifyChanged();
+    }
+
+    private async Task FetchWeatherAsync()
+    {
+        try
+        {
+            var lat = State.Settings.WeatherLatitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var lon = State.Settings.WeatherLongitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var url = $"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
+            using var doc = await _http.GetFromJsonAsync<JsonDocument>(url);
+            if (doc is null) return;
+
+            var current = doc.RootElement.GetProperty("current");
+            var daily = doc.RootElement.GetProperty("daily");
+            var code = current.GetProperty("weather_code").GetInt32();
+            var (summary, icon) = MapWmoCode(code);
+
+            Weather = new WeatherSnapshot
+            {
+                TemperatureC = Math.Round(current.GetProperty("temperature_2m").GetDouble(), 1),
+                WeatherCode = code,
+                Summary = summary,
+                Icon = icon,
+                HighC = Math.Round(daily.GetProperty("temperature_2m_max")[0].GetDouble(), 1),
+                LowC = Math.Round(daily.GetProperty("temperature_2m_min")[0].GetDouble(), 1),
+                UpdatedAtLocal = DateTime.Now
+            };
+        }
+        catch
+        {
+            // Offline or network blocked; keep previous weather snapshot
+        }
+    }
+
+    public async Task SyncImmichAlbumAsync()
+    {
+        try
+        {
+            var baseUrl = State.Settings.ImmichServerUrl!.TrimEnd('/');
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/api/albums/{State.Settings.ImmichAlbumId}");
+            req.Headers.Add("x-api-key", State.Settings.ImmichApiKey);
+            using var resp = await _http.SendAsync(req);
+            if (!resp.IsSuccessStatusCode)
+            {
+                LastImmichStatus = $"Immich returned {(int)resp.StatusCode} (check CORS / API key).";
+                return;
+            }
+
+            using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync());
+            var albumName = doc.RootElement.TryGetProperty("albumName", out var an) ? an.GetString() ?? "Immich" : "Immich";
+            if (!doc.RootElement.TryGetProperty("assets", out var assets)) return;
+
+            State.Photos.RemoveAll(p => p.Source == PhotoSourceProvider.Immich);
+            foreach (var asset in assets.EnumerateArray().Take(50))
+            {
+                var id = asset.GetProperty("id").GetString();
+                if (string.IsNullOrWhiteSpace(id)) continue;
+                State.Photos.Add(new PhotoItem
+                {
+                    HouseholdId = State.Household.Id,
+                    Title = asset.TryGetProperty("originalFileName", out var fn) ? fn.GetString() ?? "Photo" : "Photo",
+                    AlbumName = albumName,
+                    Source = PhotoSourceProvider.Immich,
+                    ImageUrl = $"{baseUrl}/api/assets/{id}/thumbnail?size=preview&key={Uri.EscapeDataString(State.Settings.ImmichApiKey!)}"
+                });
+            }
+            LastImmichStatus = $"Synced {State.Photos.Count(p => p.Source == PhotoSourceProvider.Immich)} photos from {albumName}.";
+            await SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            LastImmichStatus = $"Immich direct fetch failed (likely CORS in standalone mode): {ex.Message}";
+        }
+    }
+
+    private void StartBackgroundLoops()
+    {
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            var secondsElapsed = 0;
+            try
+            {
+                while (await timer.WaitForNextTickAsync(token))
+                {
+                    var changed = false;
+                    foreach (var t in Timers)
+                    {
+                        if (t.IsRunning && t.RemainingSeconds > 0)
+                        {
+                            t.RemainingSeconds--;
+                            if (t.RemainingSeconds == 0) t.IsRunning = false;
+                            changed = true;
+                        }
+                    }
+
+                    secondsElapsed++;
+                    var pollEvery = Math.Max(30, State.Settings.PollingIntervalSeconds);
+                    if (secondsElapsed >= pollEvery)
+                    {
+                        secondsElapsed = 0;
+                        _ = RefreshExternalDataAsync();
+                    }
+
+                    if (changed) NotifyChanged();
+                }
+            }
+            catch (OperationCanceledException) { }
+        }, token);
+    }
+
+    private static (string Summary, string Icon) MapWmoCode(int code) => code switch
+    {
+        0 => ("Clear Sky", "☀️"),
+        1 or 2 => ("Partly Cloudy", "⛅"),
+        3 => ("Overcast", "☁️"),
+        45 or 48 => ("Foggy", "🌫️"),
+        51 or 53 or 55 => ("Drizzle", "🌦️"),
+        61 or 63 or 65 => ("Rain", "🌧️"),
+        71 or 73 or 75 => ("Snow", "❄️"),
+        80 or 81 or 82 => ("Showers", "🌦️"),
+        95 or 96 or 99 => ("Thunderstorm", "⛈️"),
+        _ => ("Mild", "🌤️")
+    };
+
+    private void NotifyChanged() => Changed?.Invoke();
+
+    public ValueTask DisposeAsync()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _dotNetRef?.Dispose();
+        _store.OnStateChanged -= NotifyChanged;
+        return ValueTask.CompletedTask;
+    }
+}

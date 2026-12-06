@@ -1,0 +1,173 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject HutAppState App
+
+<div class="hut-shell">
+    <aside class="hut-rail">
+        <a class="hut-brand" href="">
+            <span class="hut-brand-logo">🏡</span>
+            <span class="hut-brand-text">@App.State.Settings.HouseholdName</span>
+        </a>
+
+        <NavLink class="hut-nav-item" href="" Match="NavLinkMatch.All">
+            <span class="hut-nav-icon">🏠</span>
+            <span>Today</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="calendar">
+            <span class="hut-nav-icon">📅</span>
+            <span>Calendar</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="chores">
+            <span class="hut-nav-icon">✅</span>
+            <span>Chores</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="meals">
+            <span class="hut-nav-icon">🍽️</span>
+            <span>Meals &amp; Lists</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="corkboard">
+            <span class="hut-nav-icon">📌</span>
+            <span>Corkboard</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="photos">
+            <span class="hut-nav-icon">🖼️</span>
+            <span>Photos</span>
+        </NavLink>
+
+        <div style="flex: 1;"></div>
+
+        <NavLink class="hut-nav-item" href="settings">
+            <span class="hut-nav-icon">⚙️</span>
+            <span>Settings</span>
+        </NavLink>
+    </aside>
+
+    <div class="hut-main">
+        <header class="hut-topbar">
+            <div class="hut-clock-group">
+                <span class="hut-clock">@_now.ToString("HH:mm")</span>
+                <span class="hut-date-label">@_now.ToString("dddd, d MMMM")</span>
+            </div>
+
+            <div class="hut-topbar-right">
+                @foreach (var timer in App.Timers)
+                {
+                    <button class="hut-pill hut-pill-btn"
+                            style="@(timer.IsFinished ? "background: var(--hut-accent); color: #fff;" : "")"
+                            @onclick="() => App.ToggleTimer(timer.Id)"
+                            title="Tap to pause/resume">
+                        ⏱️ @timer.Label: @FormatSeconds(timer.RemainingSeconds)
+                        <span @onclick:stopPropagation="true" @onclick="() => App.RemoveTimer(timer.Id)" style="margin-left: 4px; opacity: 0.7;">✕</span>
+                    </button>
+                }
+
+                @if (App.Weather is not null)
+                {
+                    <span class="hut-pill" title="@App.State.Settings.WeatherLocationName — @App.Weather.Summary">
+                        @App.Weather.Icon @App.Weather.TemperatureC°C
+                        <span class="hut-muted" style="font-size: 0.78rem;">(@App.Weather.LowC°/@App.Weather.HighC°)</span>
+                    </span>
+                }
+
+                @if (App.State.Settings.VacationModeEnabled)
+                {
+                    <span class="hut-pill" style="border-color: var(--hut-sage); color: var(--hut-sage);">
+                        ✈️ Vacation Mode
+                    </span>
+                }
+
+                <button class="hut-pill hut-pill-btn" @onclick="App.OpenScreensaver" title="Start Photo Frame Screensaver">
+                    🖼️ Frame
+                </button>
+            </div>
+        </header>
+
+        <main class="hut-content">
+            @if (!App.IsInitialized)
+            {
+                <div class="hut-card" style="text-align: center; padding: 48px;">
+                    <div style="font-size: 2rem;">🏡</div>
+                    <p class="hut-muted">Opening The Hut...</p>
+                </div>
+            }
+            else
+            {
+                @Body
+            }
+        </main>
+    </div>
+
+    <nav class="hut-bottom-nav">
+        <NavLink class="hut-nav-item" href="" Match="NavLinkMatch.All">
+            <span class="hut-nav-icon">🏠</span>
+            <span>Today</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="calendar">
+            <span class="hut-nav-icon">📅</span>
+            <span>Calendar</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="chores">
+            <span class="hut-nav-icon">✅</span>
+            <span>Chores</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="meals">
+            <span class="hut-nav-icon">🍽️</span>
+            <span>Meals</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="corkboard">
+            <span class="hut-nav-icon">📌</span>
+            <span>Notes</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="settings">
+            <span class="hut-nav-icon">⚙️</span>
+            <span>More</span>
+        </NavLink>
+    </nav>
+</div>
+
+<ScreensaverOverlay />
+
+@code {
+    private DateTime _now = DateTime.Now;
+    private PeriodicTimer? _clockTimer;
+    private CancellationTokenSource? _cts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        App.Changed += OnStateChanged;
+        await App.InitializeAsync();
+
+        _cts = new CancellationTokenSource();
+        _clockTimer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        _ = RunClockAsync(_cts.Token);
+    }
+
+    private async Task RunClockAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (await _clockTimer!.WaitForNextTickAsync(ct))
+            {
+                _now = DateTime.Now;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private static string FormatSeconds(int total)
+    {
+        var ts = TimeSpan.FromSeconds(Math.Max(0, total));
+        return ts.Hours > 0 ? $"{ts.Hours}:{ts.Minutes:D2}:{ts.Seconds:D2}" : $"{ts.Minutes:D2}:{ts.Seconds:D2}";
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        App.Changed -= OnStateChanged;
+        _cts?.Cancel();
+        _clockTimer?.Dispose();
+        _cts?.Dispose();
+    }
+}

@@ -1,0 +1,126 @@
+@page "/photos"
+@implements IDisposable
+@inject HutAppState App
+
+<div class="hut-card-header" style="margin-bottom: 14px;">
+    <h1 class="hut-card-title" style="font-size: 1.45rem;">🖼️ Family Photos &amp; Screensaver</h1>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="hut-btn hut-btn-primary" @onclick="App.OpenScreensaver" disabled="@(App.State.Photos.Count == 0)">
+            ▶ Start Photo Frame
+        </button>
+    </div>
+</div>
+
+<div class="hut-grid-2" style="margin-bottom: 18px;">
+    <section class="hut-card">
+        <h2 class="hut-card-title" style="margin-bottom: 10px;">📤 Add Photo From This Device</h2>
+        <p class="hut-muted" style="margin-top: 0;">Upload a photo straight from your phone or tablet camera roll (stored locally in Standalone mode, or synced to your CasaOS server once connected).</p>
+        <div class="hut-field">
+            <label>Caption (optional)</label>
+            <input class="hut-input" @bind="_caption" placeholder="e.g. Weekend beach trip" />
+        </div>
+        <InputFile OnChange="HandlePhotoUploadAsync" accept="image/*" />
+        @if (!string.IsNullOrWhiteSpace(_uploadStatus))
+        {
+            <div style="margin-top: 10px; font-weight: 700; color: var(--hut-sage);">@_uploadStatus</div>
+        }
+    </section>
+
+    <section class="hut-card">
+        <h2 class="hut-card-title" style="margin-bottom: 10px;">☁️ Album Integrations</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="hut-row-item" style="border-left-color: var(--hut-sage); margin: 0;">
+                <div style="flex: 1;">
+                    <strong>Immich Album</strong>
+                    <div class="hut-muted" style="font-size: 0.82rem;">
+                        @(string.IsNullOrWhiteSpace(App.State.Settings.ImmichServerUrl)
+                            ? "Not configured yet — add your Immich URL & API key in Settings."
+                            : $"Connected to {App.State.Settings.ImmichServerUrl}")
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(App.State.Settings.ImmichServerUrl))
+                {
+                    <button class="hut-btn hut-btn-sm" @onclick="App.SyncImmichAlbumAsync">Sync Now</button>
+                }
+            </div>
+            <div class="hut-row-item" style="border-left-color: var(--hut-amber); margin: 0;">
+                <div style="flex: 1;">
+                    <strong>Google Photos Picker</strong>
+                    <div class="hut-muted" style="font-size: 0.82rem;">
+                        Uses Google's post-2025 Picker API + local server cache — unlocks when connected to your CasaOS server.
+                    </div>
+                </div>
+                <a class="hut-btn hut-btn-sm" href="settings" style="text-decoration: none;">Configure</a>
+            </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(App.LastImmichStatus))
+        {
+            <div class="hut-muted" style="margin-top: 8px; font-size: 0.82rem;">@App.LastImmichStatus</div>
+        }
+    </section>
+</div>
+
+<div class="hut-grid-auto">
+    @foreach (var photo in App.State.Photos)
+    {
+        <div class="hut-card" style="padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+            <img src="@photo.ImageUrl" alt="@photo.Title"
+                 style="width: 100%; height: 190px; object-fit: cover; border-radius: 12px; cursor: pointer;"
+                 @onclick="App.OpenScreensaver" />
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <div>
+                    <div style="font-weight: 800; font-size: 0.92rem;">@photo.Title</div>
+                    <div class="hut-muted" style="font-size: 0.78rem;">@photo.AlbumName · @photo.Source</div>
+                </div>
+                <button class="hut-btn hut-btn-sm" @onclick="() => RemovePhotoAsync(photo)">✕</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string _caption = string.Empty;
+    private string? _uploadStatus;
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private async Task HandlePhotoUploadAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            var resized = await file.RequestImageFileAsync("image/jpeg", 1280, 960);
+            using var ms = new MemoryStream();
+            await resized.OpenReadStream(maxAllowedSize: 4 * 1024 * 1024).CopyToAsync(ms);
+            var dataUrl = $"data:image/jpeg;base64,{Convert.ToBase64String(ms.ToArray())}";
+
+            App.State.Photos.Insert(0, new PhotoItem
+            {
+                HouseholdId = App.State.Household.Id,
+                Title = string.IsNullOrWhiteSpace(_caption) ? Path.GetFileNameWithoutExtension(file.Name) : _caption.Trim(),
+                Caption = _caption.Trim(),
+                AlbumName = "Uploaded",
+                Source = PhotoSourceProvider.LocalUpload,
+                ImageUrl = dataUrl,
+                TakenAt = DateTime.Now
+            });
+
+            _caption = string.Empty;
+            _uploadStatus = "Photo added to your family album!";
+            await App.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            _uploadStatus = $"Could not upload photo: {ex.Message}";
+        }
+    }
+
+    private async Task RemovePhotoAsync(PhotoItem photo)
+    {
+        App.State.Photos.Remove(photo);
+        await App.SaveAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

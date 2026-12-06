@@ -1,0 +1,240 @@
+@page "/"
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.IsStandaloneMode && !_hideStandaloneNotice)
+{
+    <div class="hut-banner">
+        <div>
+            <strong>Standalone PWA Mode:</strong> Your data is saved locally in this browser.
+            Live multi-device sync and 2-way Google/Apple iCloud calendar sync unlock when connected to your <strong>CasaOS / Raspberry Pi</strong> server.
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <a class="hut-btn hut-btn-sm" href="settings" style="text-decoration: none;">Server &amp; Backup</a>
+            <button class="hut-btn hut-btn-sm" @onclick="() => _hideStandaloneNotice = true">Dismiss</button>
+        </div>
+    </div>
+}
+
+<!-- Family Strip -->
+<div class="hut-chip-row" style="margin-bottom: 18px;">
+    @foreach (var m in App.State.Members)
+    {
+        <div class="hut-pill" style="border-left: 5px solid @m.ColorHex;">
+            <span>@m.Avatar @m.Name</span>
+            @if (m.Role == MemberRole.Kid)
+            {
+                <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-amber) 22%, transparent);">⭐ @m.StarsBalance</span>
+            }
+        </div>
+    }
+</div>
+
+<div class="hut-grid-2">
+    <!-- Left Column: Schedule, Countdowns, Dinner -->
+    <div style="display: flex; flex-direction: column; gap: 18px;">
+        <section class="hut-card">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">📅 Today &amp; Coming Up</h2>
+                <a class="hut-btn hut-btn-sm" href="calendar" style="text-decoration: none;">Full Calendar →</a>
+            </div>
+
+            @{
+                var upcoming = App.State.Events
+                    .Where(e => e.EndLocal.Date >= DateTime.Today)
+                    .OrderBy(e => e.StartLocal)
+                    .Take(5)
+                    .ToList();
+            }
+
+            @if (upcoming.Count == 0)
+            {
+                <p class="hut-muted">Nothing scheduled — enjoy the calm! 🌿</p>
+            }
+            else
+            {
+                @foreach (var ev in upcoming)
+                {
+                    var member = App.GetMember(ev.MemberId);
+                    var color = ev.CustomColorHex ?? member?.ColorHex ?? "var(--hut-accent)";
+                    <div class="hut-row-item" style="border-left-color: @color;">
+                        <div style="min-width: 74px; font-weight: 800; font-size: 0.85rem; color: var(--hut-text-muted);">
+                            @(ev.StartLocal.Date == DateTime.Today ? "Today" : ev.StartLocal.ToString("ddd d"))<br />
+                            @(ev.IsAllDay ? "All day" : ev.StartLocal.ToString("HH:mm"))
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 800;">@ev.Title</div>
+                            @if (!string.IsNullOrWhiteSpace(ev.Location))
+                            {
+                                <div class="hut-muted" style="font-size: 0.82rem;">📍 @ev.Location</div>
+                            }
+                        </div>
+                        @if (member is not null)
+                        {
+                            <span class="hut-badge">@member.Avatar @member.Name</span>
+                        }
+                    </div>
+                }
+            }
+        </section>
+
+        <!-- Countdowns -->
+        @{
+            var countdowns = App.State.Events
+                .Where(e => e.ShowCountdown && e.StartLocal.Date >= DateTime.Today)
+                .OrderBy(e => e.StartLocal)
+                .ToList();
+        }
+        @if (countdowns.Count > 0)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">⏳ Countdowns</h2>
+                </div>
+                <div class="hut-grid-auto">
+                    @foreach (var cd in countdowns)
+                    {
+                        var days = (cd.StartLocal.Date - DateTime.Today).Days;
+                        <div style="padding: 14px; border-radius: 14px; background: var(--hut-bg); border: 1px solid var(--hut-border);">
+                            <div style="font-size: 1.6rem; font-weight: 900; color: var(--hut-accent);">
+                                @(days == 0 ? "Today!" : $"{days} days")
+                            </div>
+                            <div style="font-weight: 700; margin-top: 2px;">@cd.Title</div>
+                            <div class="hut-muted" style="font-size: 0.8rem;">@cd.StartLocal.ToString("ddd, d MMM")</div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        <!-- Tonight's Dinner -->
+        <section class="hut-card">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">🍽️ Tonight's Dinner</h2>
+                <a class="hut-btn hut-btn-sm" href="meals" style="text-decoration: none;">Meal Plan →</a>
+            </div>
+            @{
+                var todayDate = DateOnly.FromDateTime(DateTime.Today);
+                var dinner = App.State.Meals.FirstOrDefault(m => m.Date == todayDate && m.Slot == MealSlot.Dinner);
+            }
+            @if (dinner is null)
+            {
+                <p class="hut-muted">No dinner planned for tonight yet.</p>
+            }
+            else
+            {
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                    <div>
+                        <div style="font-size: 1.15rem; font-weight: 800;">@dinner.Title</div>
+                        @if (!string.IsNullOrWhiteSpace(dinner.IngredientsCsv))
+                        {
+                            <div class="hut-muted" style="margin-top: 4px;">@dinner.IngredientsCsv</div>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(dinner.IngredientsCsv))
+                    {
+                        <button class="hut-btn hut-btn-sm hut-btn-sage" @onclick="() => PushDinnerIngredients(dinner)">
+                            @(_ingredientsAdded ? "✓ Added to Groceries" : "+ Push to Groceries")
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+
+    <!-- Right Column: Quick Chores, Kitchen Timers, Pinned Notes -->
+    <div style="display: flex; flex-direction: column; gap: 18px;">
+        <section class="hut-card">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">✅ Today's Chores</h2>
+                <a class="hut-btn hut-btn-sm" href="chores" style="text-decoration: none;">All Chores →</a>
+            </div>
+
+            @foreach (var chore in App.State.Chores.Take(5))
+            {
+                var member = App.GetMember(chore.AssignedMemberId);
+                var room = App.GetRoom(chore.RoomId);
+                <div class="hut-row-item" style="border-left-color: @(member?.ColorHex ?? room?.ColorHex ?? "var(--hut-sage)");">
+                    <button class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                            @onclick="() => App.ToggleChoreAsync(chore)">
+                        @(chore.IsCompletedForCycle ? "✓" : "")
+                    </button>
+                    <div style="flex: 1;">
+                        <div style="font-weight: 700; @(chore.IsCompletedForCycle ? "text-decoration: line-through; opacity: 0.6;" : "")">
+                            @chore.Title
+                        </div>
+                        <div class="hut-muted" style="font-size: 0.8rem;">
+                            @(room is not null ? $"{room.Icon} {room.Name}" : "")
+                            @(member is not null ? $" · {member.Avatar} {member.Name}" : "")
+                            @(chore.StarReward > 0 ? $" · ⭐ +{chore.StarReward}" : "")
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <!-- Quick Kitchen Timers (OpenSky inspired) -->
+        <section class="hut-card">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">⏱️ Kitchen Timers</h2>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Quick", 5)'>+ 5m</button>
+                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Pasta", 10)'>+ 10m</button>
+                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Oven", 20)'>+ 20m</button>
+                <button class="hut-btn hut-btn-sm" @onclick='() => App.AddTimer("Roast", 45)'>+ 45m</button>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <input class="hut-input" placeholder="Timer label (e.g. Tea)" @bind="_customTimerLabel" />
+                <input class="hut-input" type="number" min="1" max="240" style="max-width: 90px;" @bind="_customTimerMinutes" />
+                <button class="hut-btn hut-btn-primary" @onclick="AddCustomTimer">Start</button>
+            </div>
+        </section>
+
+        <!-- Pinned Notes -->
+        <section class="hut-card">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">📌 Family Corkboard</h2>
+                <a class="hut-btn hut-btn-sm" href="corkboard" style="text-decoration: none;">Open Board →</a>
+            </div>
+            @foreach (var note in App.State.Notes.OrderByDescending(n => n.IsPinned).ThenByDescending(n => n.CreatedAtUtc).Take(2))
+            {
+                var author = App.GetMember(note.AuthorMemberId);
+                <div class="hut-note-card" style="background: @note.ColorHex; margin-bottom: 10px; min-height: auto;">
+                    <div style="font-weight: 600;">@note.Content</div>
+                    @if (!string.IsNullOrWhiteSpace(note.DrawingDataUrl))
+                    {
+                        <img src="@note.DrawingDataUrl" alt="Doodle" style="max-height: 120px; border-radius: 10px; background: #fff;" />
+                    }
+                    <div style="font-size: 0.78rem; opacity: 0.7;">
+                        @(author is not null ? $"{author.Avatar} {author.Name}" : "Family") · @note.CreatedAtUtc.ToLocalTime().ToString("ddd HH:mm")
+                    </div>
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private bool _hideStandaloneNotice;
+    private bool _ingredientsAdded;
+    private string _customTimerLabel = string.Empty;
+    private int _customTimerMinutes = 15;
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private async Task PushDinnerIngredients(MealEntry meal)
+    {
+        await App.PushMealIngredientsToGroceryAsync(meal);
+        _ingredientsAdded = true;
+    }
+
+    private void AddCustomTimer()
+    {
+        App.AddTimer(_customTimerLabel, _customTimerMinutes);
+        _customTimerLabel = string.Empty;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

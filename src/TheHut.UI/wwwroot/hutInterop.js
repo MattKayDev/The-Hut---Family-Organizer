@@ -1,0 +1,136 @@
+window.hutInterop = (() => {
+    let wakeLock = null;
+    let wakeLockDesired = false;
+    let idleTimerId = null;
+    let idleDotNetRef = null;
+    let idleMs = 0;
+
+    async function requestWakeLock() {
+        if (!wakeLockDesired || !('wakeLock' in navigator)) return false;
+        try {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => {
+                wakeLock = null;
+            });
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && wakeLockDesired && !wakeLock) {
+            requestWakeLock();
+        }
+    });
+
+    function resetIdle() {
+        if (idleTimerId) clearTimeout(idleTimerId);
+        if (idleDotNetRef && idleMs > 0) {
+            idleTimerId = setTimeout(() => {
+                idleDotNetRef.invokeMethodAsync('OnIdleTimeoutReached');
+            }, idleMs);
+        }
+    }
+
+    ['pointerdown', 'keydown', 'touchstart'].forEach(evt => {
+        window.addEventListener(evt, resetIdle, { passive: true });
+    });
+
+    const canvases = {};
+
+    return {
+        storageGet: (key) => {
+            try { return localStorage.getItem(key); } catch { return null; }
+        },
+        storageSet: (key, value) => {
+            try { localStorage.setItem(key, value); return true; } catch { return false; }
+        },
+        storageRemove: (key) => {
+            try { localStorage.removeItem(key); } catch { }
+        },
+        setTheme: (theme) => {
+            document.documentElement.setAttribute('data-theme', (theme || 'warm').toLowerCase());
+        },
+        setWakeLock: async (enabled) => {
+            wakeLockDesired = !!enabled;
+            if (!wakeLockDesired) {
+                if (wakeLock) {
+                    try { await wakeLock.release(); } catch { }
+                    wakeLock = null;
+                }
+                return false;
+            }
+            return await requestWakeLock();
+        },
+        isWakeLockSupported: () => 'wakeLock' in navigator,
+        configureIdle: (dotNetRef, minutes) => {
+            idleDotNetRef = dotNetRef;
+            idleMs = minutes > 0 ? minutes * 60 * 1000 : 0;
+            resetIdle();
+        },
+        downloadFile: (filename, content) => {
+            const blob = new Blob([content], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        },
+        initCanvas: (canvasId, strokeColor) => {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = strokeColor || '#2C2420';
+
+            let drawing = false;
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                return {
+                    x: (e.clientX - rect.left) * scaleX,
+                    y: (e.clientY - rect.top) * scaleY
+                };
+            };
+
+            const onDown = (e) => {
+                drawing = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                e.preventDefault();
+            };
+            const onMove = (e) => {
+                if (!drawing) return;
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+                e.preventDefault();
+            };
+            const onUp = () => { drawing = false; };
+
+            canvas.onpointerdown = onDown;
+            canvas.onpointermove = onMove;
+            canvas.onpointerup = onUp;
+            canvas.onpointerleave = onUp;
+            canvases[canvasId] = { canvas, ctx };
+        },
+        setCanvasColor: (canvasId, color) => {
+            const c = canvases[canvasId];
+            if (c) c.ctx.strokeStyle = color;
+        },
+        clearCanvas: (canvasId) => {
+            const c = canvases[canvasId];
+            if (c) c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
+        },
+        getCanvasDataUrl: (canvasId) => {
+            const c = canvases[canvasId];
+            return c ? c.canvas.toDataURL('image/png') : null;
+        }
+    };
+})();

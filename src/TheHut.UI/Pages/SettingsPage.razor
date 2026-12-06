@@ -1,0 +1,220 @@
+@page "/settings"
+@implements IDisposable
+@inject HutAppState App
+
+<div class="hut-card-header" style="margin-bottom: 14px;">
+    <h1 class="hut-card-title" style="font-size: 1.45rem;">⚙️ The Hut Settings</h1>
+    <button class="hut-btn hut-btn-primary" @onclick="SaveSettingsAsync">Save Changes</button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_statusMsg))
+{
+    <div class="hut-banner" style="background: color-mix(in srgb, var(--hut-sage) 18%, var(--hut-surface)); border-color: var(--hut-sage);">
+        <strong>@_statusMsg</strong>
+    </div>
+}
+
+<div class="hut-grid-2">
+    <!-- Left: Display, Wall Tablet & Profiles -->
+    <div style="display: flex; flex-direction: column; gap: 18px;">
+        <section class="hut-card">
+            <h2 class="hut-card-title" style="margin-bottom: 14px;">🏡 Household &amp; Wall Display</h2>
+
+            <div class="hut-field">
+                <label>Household Name</label>
+                <input class="hut-input" @bind="App.State.Settings.HouseholdName" />
+            </div>
+
+            <div class="hut-field">
+                <label>Theme</label>
+                <div class="hut-tabs">
+                    @foreach (var t in Enum.GetValues<HutThemeMode>())
+                    {
+                        <button type="button" class="hut-tab @(App.State.Settings.Theme == t ? "active" : "")"
+                                @onclick="() => SetThemeAsync(t)">@t</button>
+                    }
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Screensaver Idle (minutes, 0 = off)</label>
+                    <input class="hut-input" type="number" min="0" max="120" @bind="App.State.Settings.ScreensaverIdleMinutes" />
+                </div>
+                <div class="hut-field">
+                    <label>Foreground Poll Interval (seconds)</label>
+                    <input class="hut-input" type="number" min="30" max="3600" @bind="App.State.Settings.PollingIntervalSeconds" />
+                </div>
+            </div>
+
+            <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; margin-top: 8px; cursor: pointer;">
+                <input type="checkbox" @bind="App.State.Settings.KeepScreenAwake" />
+                Keep Screen Awake (24/7 Wall Tablet Wake Lock)
+                <span class="hut-badge">@(App.WakeLockActive ? "Active" : "Standby")</span>
+            </label>
+        </section>
+
+        <section class="hut-card">
+            <h2 class="hut-card-title" style="margin-bottom: 12px;">👨‍👩‍👧‍👦 Family Profiles</h2>
+            @foreach (var m in App.State.Members)
+            {
+                <div class="hut-row-item" style="border-left-color: @m.ColorHex;">
+                    <span style="font-size: 1.4rem;">@m.Avatar</span>
+                    <div style="flex: 1;">
+                        <strong>@m.Name</strong>
+                        <span class="hut-badge" style="margin-left: 6px;">@m.Role</span>
+                    </div>
+                    <button class="hut-btn hut-btn-sm" @onclick="() => RemoveMemberAsync(m)">✕</button>
+                </div>
+            }
+
+            <div style="display: grid; grid-template-columns: 70px 1fr 110px 56px auto; gap: 8px; margin-top: 12px;">
+                <input class="hut-input" @bind="_newAvatar" placeholder="🙂" />
+                <input class="hut-input" @bind="_newName" placeholder="Name" />
+                <select class="hut-select" @bind="_newRole">
+                    <option value="@MemberRole.Parent">Parent</option>
+                    <option value="@MemberRole.Kid">Kid</option>
+                </select>
+                <input class="hut-input" type="color" @bind="_newColor" style="padding: 4px;" />
+                <button class="hut-btn hut-btn-primary" @onclick="AddMemberAsync">Add</button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Right: Weather, Integrations & Migration -->
+    <div style="display: flex; flex-direction: column; gap: 18px;">
+        <section class="hut-card">
+            <h2 class="hut-card-title" style="margin-bottom: 12px;">🌤️ Weather (Open-Meteo — No API Key)</h2>
+            <div class="hut-field">
+                <label>Location Name</label>
+                <input class="hut-input" @bind="App.State.Settings.WeatherLocationName" />
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Latitude</label>
+                    <input class="hut-input" type="number" step="0.0001" @bind="App.State.Settings.WeatherLatitude" />
+                </div>
+                <div class="hut-field">
+                    <label>Longitude</label>
+                    <input class="hut-input" type="number" step="0.0001" @bind="App.State.Settings.WeatherLongitude" />
+                </div>
+            </div>
+            <button class="hut-btn hut-btn-sm" @onclick="App.RefreshExternalDataAsync">↻ Refresh Weather &amp; Feeds Now</button>
+            @if (App.LastPollAtLocal is not null)
+            {
+                <span class="hut-muted" style="margin-left: 10px; font-size: 0.8rem;">Last refreshed @App.LastPollAtLocal.Value.ToString("HH:mm:ss")</span>
+            }
+        </section>
+
+        <section class="hut-card">
+            <h2 class="hut-card-title" style="margin-bottom: 12px;">🔌 Integrations (Calendars &amp; Photos)</h2>
+
+            <div class="hut-field">
+                <label>Immich Server URL (e.g. http://192.168.1.50:2283)</label>
+                <input class="hut-input" @bind="App.State.Settings.ImmichServerUrl" placeholder="http://immich.local:2283" />
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Immich API Key</label>
+                    <input class="hut-input" type="password" @bind="App.State.Settings.ImmichApiKey" placeholder="API key" />
+                </div>
+                <div class="hut-field">
+                    <label>Immich Album ID</label>
+                    <input class="hut-input" @bind="App.State.Settings.ImmichAlbumId" placeholder="Album UUID" />
+                </div>
+            </div>
+
+            <div class="hut-banner" style="margin-top: 12px; margin-bottom: 0;">
+                <div>
+                    <strong>Google Calendar &amp; Apple iCloud (CalDAV):</strong><br />
+                    In Standalone GitHub Pages PWA mode, browsers block direct Apple iCloud CORS requests and limit Google OAuth tokens to 1 hour.
+                    Once we deploy <strong>TheHut.Server on your CasaOS / Raspberry Pi</strong>, full 2-way background sync unlocks automatically.
+                </div>
+            </div>
+        </section>
+
+        <section class="hut-card">
+            <h2 class="hut-card-title" style="margin-bottom: 12px;">💾 Backup &amp; CasaOS Migration</h2>
+            <p class="hut-muted" style="margin-top: 0;">
+                Export your entire local household snapshot as JSON so you can migrate to your CasaOS server in 1 click later.
+            </p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <button class="hut-btn hut-btn-sage" @onclick="App.ExportBackupAsync">⬇ Export JSON Backup</button>
+                <label class="hut-btn" style="cursor: pointer;">
+                    ⬆ Import Backup
+                    <InputFile OnChange="HandleImportAsync" accept=".json" style="display: none;" />
+                </label>
+                <button class="hut-btn" style="color: var(--hut-danger);" @onclick="ResetDemoAsync">↻ Reset Demo Data</button>
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    private string? _statusMsg;
+    private string _newAvatar = "🙂";
+    private string _newName = string.Empty;
+    private MemberRole _newRole = MemberRole.Kid;
+    private string _newColor = "#8B5CF6";
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private async Task SaveSettingsAsync()
+    {
+        await App.SaveAsync();
+        await App.RefreshExternalDataAsync();
+        _statusMsg = "Settings saved!";
+    }
+
+    private async Task SetThemeAsync(HutThemeMode theme)
+    {
+        App.State.Settings.Theme = theme;
+        await App.SaveAsync();
+    }
+
+    private async Task AddMemberAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newName)) return;
+        App.State.Members.Add(new FamilyMember
+        {
+            HouseholdId = App.State.Household.Id,
+            Name = _newName.Trim(),
+            Avatar = string.IsNullOrWhiteSpace(_newAvatar) ? "🙂" : _newAvatar.Trim(),
+            Role = _newRole,
+            ColorHex = _newColor
+        });
+        _newName = string.Empty;
+        await App.SaveAsync();
+    }
+
+    private async Task RemoveMemberAsync(FamilyMember member)
+    {
+        if (App.State.Members.Count <= 1) return;
+        App.State.Members.Remove(member);
+        await App.SaveAsync();
+    }
+
+    private async Task HandleImportAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024));
+            var json = await reader.ReadToEndAsync();
+            await App.ImportBackupAsync(json);
+            _statusMsg = "Backup imported successfully!";
+        }
+        catch (Exception ex)
+        {
+            _statusMsg = $"Import failed: {ex.Message}";
+        }
+    }
+
+    private async Task ResetDemoAsync()
+    {
+        await App.ResetDemoAsync();
+        _statusMsg = "Reset to fresh demo household data.";
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

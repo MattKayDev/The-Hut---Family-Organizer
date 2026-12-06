@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TheHut.Client/TheHut.Client.csproj" />
+    <Project Path="src/TheHut.Shared/TheHut.Shared.csproj" />
+    <Project Path="src/TheHut.UI/TheHut.UI.csproj" />
+  </Folder>
+</Solution>

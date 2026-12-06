@@ -1,0 +1,273 @@
+@page "/chores"
+@implements IDisposable
+@inject HutAppState App
+
+<div class="hut-card-header" style="margin-bottom: 14px;">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h1 class="hut-card-title" style="font-size: 1.45rem;">✅ Chores &amp; Rewards</h1>
+        <div class="hut-tabs">
+            <button class="hut-tab @(_tab == "people" ? "active" : "")" @onclick='() => _tab = "people"'>By Person</button>
+            <button class="hut-tab @(_tab == "rooms" ? "active" : "")" @onclick='() => _tab = "rooms"'>By Room</button>
+            <button class="hut-tab @(_tab == "rewards" ? "active" : "")" @onclick='() => _tab = "rewards"'>⭐ Rewards</button>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="hut-btn hut-btn-sm" @onclick="ToggleVacationModeAsync"
+                style="@(App.State.Settings.VacationModeEnabled ? "background: var(--hut-sage); color: #fff; border-color: transparent;" : "")">
+            ✈️ @(App.State.Settings.VacationModeEnabled ? "Vacation Mode: ON" : "Vacation Mode")
+        </button>
+        <button class="hut-btn hut-btn-primary" @onclick="OpenNewChoreModal">+ Add Chore</button>
+    </div>
+</div>
+
+@if (App.State.Settings.VacationModeEnabled)
+{
+    <div class="hut-banner">
+        <div>✈️ <strong>Vacation Mode is active.</strong> Recurring chore schedules are paused guilt-free until you return!</div>
+    </div>
+}
+
+@if (_tab == "people")
+{
+    <div class="hut-grid-auto">
+        @foreach (var member in App.State.Members)
+        {
+            var memberChores = App.State.Chores.Where(c => c.AssignedMemberId == member.Id).ToList();
+            <div class="hut-card" style="border-top: 5px solid @member.ColorHex;">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">@member.Avatar @member.Name</h2>
+                    @if (member.Role == MemberRole.Kid)
+                    {
+                        <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-amber) 24%, transparent);">⭐ @member.StarsBalance stars</span>
+                    }
+                </div>
+
+                @if (memberChores.Count == 0)
+                {
+                    <p class="hut-muted">No chores assigned yet.</p>
+                }
+                else
+                {
+                    @foreach (var chore in memberChores)
+                    {
+                        var room = App.GetRoom(chore.RoomId);
+                        <div class="hut-row-item" style="border-left-color: @member.ColorHex;">
+                            <button class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                                    @onclick="() => App.ToggleChoreAsync(chore)">
+                                @(chore.Cadence == ChoreCadence.OnDemand ? "+" : (chore.IsCompletedForCycle ? "✓" : ""))
+                            </button>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 700; @(chore.IsCompletedForCycle ? "text-decoration: line-through; opacity: 0.6;" : "")">
+                                    @chore.Title
+                                </div>
+                                <div class="hut-muted" style="font-size: 0.78rem;">
+                                    @chore.Cadence
+                                    @(room is not null ? $" · {room.Icon} {room.Name}" : "")
+                                    @(chore.StarReward > 0 ? $" · ⭐ +{chore.StarReward}" : "")
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        }
+    </div>
+}
+else if (_tab == "rooms")
+{
+    <div class="hut-grid-auto">
+        @foreach (var room in App.State.Rooms)
+        {
+            var roomChores = App.State.Chores.Where(c => c.RoomId == room.Id).ToList();
+            var tracked = roomChores.Where(c => c.Cadence != ChoreCadence.OnDemand).ToList();
+            var doneCount = tracked.Count(c => c.IsCompletedForCycle);
+            var pct = tracked.Count == 0 ? 100 : (int)Math.Round(doneCount * 100.0 / tracked.Count);
+
+            <div class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">@room.Icon @room.Name</h2>
+                    <span class="hut-badge">@pct% tidy</span>
+                </div>
+                <div class="hut-progress-track">
+                    <div class="hut-progress-fill" style="width: @pct%; background: @room.ColorHex;"></div>
+                </div>
+
+                @foreach (var chore in roomChores)
+                {
+                    var isCalmOverdue = !App.State.Settings.VacationModeEnabled
+                        && !chore.IsCompletedForCycle
+                        && chore.DueDate.HasValue
+                        && chore.DueDate.Value < DateOnly.FromDateTime(DateTime.Today);
+
+                    <div class="hut-row-item" style="border-left-color: @room.ColorHex; margin-top: 10px;">
+                        <button class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
+                                @onclick="() => App.ToggleChoreAsync(chore)">
+                            @(chore.Cadence == ChoreCadence.OnDemand ? "+" : (chore.IsCompletedForCycle ? "✓" : ""))
+                        </button>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 700;">@chore.Title</div>
+                            <div class="hut-muted" style="font-size: 0.78rem;">
+                                @chore.Cadence · Done @chore.TotalCompletions×
+                                @if (isCalmOverdue)
+                                {
+                                    <span style="color: var(--hut-amber); font-weight: 700;"> · Ready when you are</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="hut-card" style="margin-bottom: 16px;">
+        <div class="hut-card-header">
+            <h2 class="hut-card-title">⭐ Star Balances</h2>
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            @foreach (var kid in App.State.Members.Where(m => m.Role == MemberRole.Kid))
+            {
+                <button class="hut-chip @(_selectedKidId == kid.Id ? "selected" : "")"
+                        style="border-color: @kid.ColorHex;"
+                        @onclick="() => _selectedKidId = kid.Id">
+                    @kid.Avatar @kid.Name — ⭐ @kid.StarsBalance
+                </button>
+            }
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_rewardMessage))
+        {
+            <div style="margin-top: 12px; font-weight: 700; color: var(--hut-sage);">@_rewardMessage</div>
+        }
+    </div>
+
+    <div class="hut-grid-auto">
+        @foreach (var reward in App.State.Rewards)
+        {
+            <div class="hut-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+                <div>
+                    <div style="font-size: 2rem;">@reward.Icon</div>
+                    <h3 style="margin: 6px 0 4px;">@reward.Title</h3>
+                    <div class="hut-muted">@reward.Description</div>
+                </div>
+                <button class="hut-btn hut-btn-primary" @onclick="() => RedeemAsync(reward)">
+                    Redeem for ⭐ @reward.StarCost
+                </button>
+            </div>
+        }
+    </div>
+}
+
+@if (_showNewChore)
+{
+    <div class="hut-modal-backdrop" @onclick="() => _showNewChore = false">
+        <div class="hut-modal" @onclick:stopPropagation="true">
+            <h2 class="hut-card-title" style="margin-bottom: 14px;">New Chore</h2>
+
+            <div class="hut-field">
+                <label>Chore Title</label>
+                <input class="hut-input" @bind="_newChore.Title" placeholder="e.g. Feed the dog" />
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Assign To</label>
+                    <select class="hut-select" @bind="_newChoreMemberId">
+                        <option value="">Anyone</option>
+                        @foreach (var m in App.State.Members)
+                        {
+                            <option value="@m.Id">@m.Avatar @m.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="hut-field">
+                    <label>Room</label>
+                    <select class="hut-select" @bind="_newChoreRoomId">
+                        <option value="">No specific room</option>
+                        @foreach (var r in App.State.Rooms)
+                        {
+                            <option value="@r.Id">@r.Icon @r.Name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Cadence</label>
+                    <select class="hut-select" @bind="_newChore.Cadence">
+                        @foreach (var c in Enum.GetValues<ChoreCadence>())
+                        {
+                            <option value="@c">@c</option>
+                        }
+                    </select>
+                </div>
+                <div class="hut-field">
+                    <label>Star Reward</label>
+                    <input class="hut-input" type="number" min="0" max="50" @bind="_newChore.StarReward" />
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+                <button class="hut-btn" @onclick="() => _showNewChore = false">Cancel</button>
+                <button class="hut-btn hut-btn-primary" @onclick="SaveNewChoreAsync">Add Chore</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string _tab = "people";
+    private Guid? _selectedKidId;
+    private string? _rewardMessage;
+    private bool _showNewChore;
+    private ChoreItem _newChore = new();
+    private string _newChoreMemberId = string.Empty;
+    private string _newChoreRoomId = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        App.Changed += OnChanged;
+        _selectedKidId = App.State.Members.FirstOrDefault(m => m.Role == MemberRole.Kid)?.Id;
+    }
+
+    private async Task ToggleVacationModeAsync()
+    {
+        App.State.Settings.VacationModeEnabled = !App.State.Settings.VacationModeEnabled;
+        App.State.Settings.VacationStartedDate = App.State.Settings.VacationModeEnabled ? DateOnly.FromDateTime(DateTime.Today) : null;
+        await App.SaveAsync();
+    }
+
+    private void OpenNewChoreModal()
+    {
+        _newChore = new ChoreItem { HouseholdId = App.State.Household.Id, StarReward = 2, DueDate = DateOnly.FromDateTime(DateTime.Today) };
+        _newChoreMemberId = string.Empty;
+        _newChoreRoomId = string.Empty;
+        _showNewChore = true;
+    }
+
+    private async Task SaveNewChoreAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newChore.Title)) return;
+        _newChore.AssignedMemberId = Guid.TryParse(_newChoreMemberId, out var m) ? m : null;
+        _newChore.RoomId = Guid.TryParse(_newChoreRoomId, out var r) ? r : null;
+        App.State.Chores.Add(_newChore);
+        await App.SaveAsync();
+        _showNewChore = false;
+    }
+
+    private async Task RedeemAsync(RewardItem reward)
+    {
+        var kid = App.GetMember(_selectedKidId) ?? App.State.Members.FirstOrDefault(m => m.Role == MemberRole.Kid);
+        if (kid is null) return;
+        var ok = await App.RedeemRewardAsync(kid, reward);
+        _rewardMessage = ok
+            ? $"🎉 {kid.Name} redeemed \"{reward.Title}\"!"
+            : $"{kid.Name} needs {reward.StarCost - kid.StarsBalance} more stars for \"{reward.Title}\".";
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}
