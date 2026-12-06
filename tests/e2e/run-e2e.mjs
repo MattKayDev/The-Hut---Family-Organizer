@@ -218,7 +218,9 @@ try {
       assert.equal(await layer.count(), 1, `Seasonal overlay missing for ${label}`);
 
       const perchedCount = await layer.locator('.hut-seasonal-perch').count();
-      assert.ok(perchedCount >= 3, `Expected perched characters for ${label}, got ${perchedCount}`);
+      assert.ok(perchedCount >= 2, `Expected perched characters for ${label}, got ${perchedCount}`);
+      const sceneCount = await layer.locator('.hut-scene-footer').count();
+      assert.equal(sceneCount, 1, `Expected scenic SVG footer for ${label}`);
 
       const fallingCount = await layer.locator('.hut-seasonal-particle').count();
       if (attr === 'christmas') {
@@ -234,14 +236,15 @@ try {
       }
     }
 
-    // Verify Wizarding theme transforms nav labels (Marauder's Map, Owlery, Time-Turner)
+    // Verify Wizarding theme transforms nav labels & renders floating candles
     await page.locator('.hut-theme-card', { hasText: 'Wizarding' }).click();
     await page.waitForSelector('.hut-rail:has-text("Marauder\'s Map")');
     await page.waitForSelector('.hut-rail:has-text("The Owlery")');
+    assert.equal(await page.locator('.hut-floating-candles .hut-candle').count(), 9, 'Wizarding floating candles missing');
 
-    // Verify Christmas fairy lights render
+    // Verify Christmas SVG garland fairy lights render
     await page.locator('.hut-theme-card', { hasText: 'Christmas' }).click();
-    assert.equal(await page.locator('.hut-christmas-lights .hut-bulb').count(), 18, 'Christmas fairy lights missing');
+    assert.equal(await page.locator('.hut-top-garland .hut-svg-bulb').count(), 16, 'Christmas SVG garland fairy lights missing');
 
     // Switch back to Warm Hut before continuing
     await page.locator('.hut-theme-card', { hasText: 'Warm Hut' }).click();

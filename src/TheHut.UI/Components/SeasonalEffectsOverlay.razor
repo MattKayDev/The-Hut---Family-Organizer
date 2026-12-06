@@ -1,41 +1,170 @@
 @implements IDisposable
 @inject HutAppState App
 
-@if (App.State.Settings.EnableSeasonalEffects && IsSeasonalTheme(App.State.Settings.Theme))
+@if (App.State.Settings.EnableSeasonalEffects && IsFullTheme(App.State.Settings.Theme))
 {
     var theme = App.State.Settings.Theme;
 
     <div class="hut-seasonal-layer" data-seasonal="@theme.ToString().ToLowerInvariant()" aria-hidden="true">
         @if (theme == HutThemeMode.Christmas)
         {
-            <div class="hut-christmas-lights">
-                @for (int b = 0; b < 18; b++)
+            @* Pine garland & curved fairy lights string across top *@
+            <svg class="hut-top-garland" viewBox="0 0 1200 58" preserveAspectRatio="none">
+                <path d="M0,12 Q150,42 300,14 T600,14 T900,14 T1200,12" fill="none" stroke="#1E4D36" stroke-width="5" />
+                <path d="M0,12 Q150,42 300,14 T600,14 T900,14 T1200,12" fill="none" stroke="#2D6A4F" stroke-width="2" stroke-dasharray="6 4" />
+                @for (int b = 0; b < 16; b++)
                 {
-                    var bulbColor = _bulbColors[b % _bulbColors.Length];
-                    <span class="hut-bulb" style="background: @bulbColor; color: @bulbColor; animation-delay: @((b % 4) * 0.4)s;"></span>
+                    var cx = 38 + b * 75;
+                    var cy = (b % 4 == 1 || b % 4 == 2) ? 28 : 17;
+                    var col = _bulbColors[b % _bulbColors.Length];
+                    <circle class="hut-svg-bulb" cx="@cx" cy="@cy" r="5.5" fill="@col" style="animation-delay: @((b % 5) * 0.35)s;" />
                 }
-            </div>
+            </svg>
 
-            @* Crisp pixel-generated falling snow dots (no emojis) *@
-            @for (int i = 0; i < 38; i++)
+            @* Crisp pixel-generated falling snow (layered small + medium) *@
+            @for (int i = 0; i < 48; i++)
             {
-                var leftPct = ((i * 29 + 3) % 98) + 1;
-                var sizePx = 3 + (i % 4);
-                var duration = 8 + (i % 7) * 1.8;
-                var delay = (i % 9) * -1.7;
-                var opacity = 0.55 + (i % 4) * 0.12;
+                var leftPct = ((i * 23 + 3) % 98) + 1;
+                var sizePx = 2 + (i % 5);
+                var duration = 7.5 + (i % 7) * 1.9;
+                var delay = (i % 11) * -1.4;
+                var opacity = 0.45 + (i % 5) * 0.11;
                 <span class="hut-seasonal-particle hut-snow-dot hut-seasonal-fall"
                       style="left: @leftPct%; width: @(sizePx)px; height: @(sizePx)px; opacity: @opacity.ToString("0.##"); animation-duration: @duration.ToString("0.#")s; animation-delay: @delay.ToString("0.#")s;"></span>
             }
 
-            <div class="hut-seasonal-perch hut-perch-tr">🔔</div>
-            <div class="hut-seasonal-perch hut-perch-bl">⛄🎁</div>
+            @* Scenic snowy winter village + pine trees silhouette along bottom *@
+            <svg class="hut-scene-footer" viewBox="0 0 1440 120" preserveAspectRatio="none">
+                <path d="M0,120 L0,88 Q220,58 460,84 T980,76 T1440,86 L1440,120 Z" fill="rgba(235,245,250,0.14)" />
+                <path d="M0,120 L0,98 Q360,74 720,96 T1440,90 L1440,120 Z" fill="rgba(255,255,255,0.22)" />
+                @* Snow-covered pine trees *@
+                <polygon points="110,96 132,48 154,96" fill="#173D2B" />
+                <polygon points="120,70 132,48 144,70" fill="rgba(255,255,255,0.65)" />
+                <polygon points="150,98 168,60 186,98" fill="#1E4D36" />
+                <polygon points="1260,96 1286,44 1312,96" fill="#173D2B" />
+                <polygon points="1272,68 1286,44 1300,68" fill="rgba(255,255,255,0.65)" />
+                @* Cozy cabin with glowing golden windows *@
+                <rect x="1324" y="68" width="52" height="32" rx="2" fill="#4A2511" />
+                <polygon points="1316,70 1350,44 1384,70" fill="#D63A3A" />
+                <path d="M1316,70 L1350,44 L1384,70" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" />
+                <rect x="1334" y="76" width="11" height="11" rx="1" fill="#FDE047" />
+                <rect x="1355" y="76" width="11" height="11" rx="1" fill="#FDE047" />
+            </svg>
+
             <div class="hut-seasonal-perch hut-perch-br">🎅🎄</div>
+            <div class="hut-seasonal-perch hut-perch-bl">⛄</div>
+        }
+        else if (theme == HutThemeMode.Wizarding)
+        {
+            @* Floating Great Hall Wax Candles along the top *@
+            <div class="hut-floating-candles">
+                @for (int c = 0; c < 9; c++)
+                {
+                    var topOffset = 10 + (c % 3) * 14;
+                    <div class="hut-candle" style="margin-top: @(topOffset)px; animation-delay: @((c % 4) * -0.9)s;">
+                        <span class="hut-candle-flame"></span>
+                        <span class="hut-candle-wax"></span>
+                    </div>
+                }
+            </div>
+
+            @* Hogwarts Castle silhouette along bottom edge *@
+            <svg class="hut-scene-footer" viewBox="0 0 1440 120" preserveAspectRatio="none">
+                <path d="M0,120 L0,96 Q360,82 720,96 T1440,88 L1440,120 Z" fill="rgba(43,29,18,0.12)" />
+                <g fill="rgba(43,29,18,0.22)">
+                    <rect x="1180" y="64" width="22" height="56" />
+                    <polygon points="1176,64 1191,34 1206,64" />
+                    <rect x="1206" y="48" width="32" height="72" />
+                    <polygon points="1202,48 1222,12 1242,48" />
+                    <rect x="1242" y="70" width="46" height="50" />
+                    <rect x="1292" y="56" width="24" height="64" />
+                    <polygon points="1288,56 1304,26 1320,56" />
+                    <rect x="1217" y="64" width="8" height="12" rx="4" fill="#F4C95D" opacity="0.8" />
+                    <rect x="1258" y="82" width="10" height="14" rx="5" fill="#F4C95D" opacity="0.7" />
+                </g>
+            </svg>
+
+            <div class="hut-seasonal-perch hut-perch-br">🦉📜</div>
+            <div class="hut-seasonal-perch hut-perch-bl">⚡🧹</div>
+        }
+        else if (theme == HutThemeMode.Halloween)
+        {
+            @* Crisp SVG Spiderwebs in top corners *@
+            <svg class="hut-corner-web hut-web-tr" viewBox="0 0 140 140">
+                <g stroke="rgba(255,255,255,0.26)" stroke-width="1.3" fill="none">
+                    <line x1="140" y1="0" x2="10" y2="10" />
+                    <line x1="140" y1="0" x2="35" y2="65" />
+                    <line x1="140" y1="0" x2="75" y2="105" />
+                    <line x1="140" y1="0" x2="130" y2="135" />
+                    <path d="M100,4 Q108,28 136,36" />
+                    <path d="M62,7 Q78,52 133,76" />
+                    <path d="M24,10 Q56,82 130,118" />
+                </g>
+            </svg>
+
+            @* Glowing Full Moon + Haunted Hill Silhouette *@
+            <svg class="hut-scene-footer" viewBox="0 0 1440 120" preserveAspectRatio="none">
+                <circle cx="1310" cy="44" r="34" fill="rgba(251,191,36,0.24)" />
+                <path d="M0,120 L0,92 Q320,66 700,96 T1440,82 L1440,120 Z" fill="rgba(10,6,18,0.48)" />
+                <path d="M1240,94 L1255,58 L1275,94 M1255,58 L1242,42 M1255,58 L1270,40" stroke="rgba(10,6,18,0.6)" stroke-width="4" fill="none" />
+            </svg>
+
+            <div class="hut-seasonal-perch hut-perch-br">🎃👻</div>
+            <div class="hut-seasonal-perch hut-perch-bl">🐈‍⬛🕯️</div>
+        }
+        else if (theme == HutThemeMode.Easter)
+        {
+            @* Pastel Spring Bunting Pennants across top *@
+            <svg class="hut-top-garland" viewBox="0 0 1200 44" preserveAspectRatio="none">
+                <path d="M0,6 Q600,26 1200,6" fill="none" stroke="rgba(108,123,99,0.35)" stroke-width="2" />
+                @for (int f = 0; f < 16; f++)
+                {
+                    var x = 20 + f * 74;
+                    var col = _easterColors[f % _easterColors.Length];
+                    <polygon points="@x,10 @(x + 36),12 @(x + 18),36" fill="@col" opacity="0.72" />
+                }
+            </svg>
+
+            @* Rolling Spring Meadow Hills with painted eggs *@
+            <svg class="hut-scene-footer" viewBox="0 0 1440 100" preserveAspectRatio="none">
+                <path d="M0,100 L0,64 Q360,26 760,68 T1440,54 L1440,100 Z" fill="rgba(103,185,154,0.22)" />
+                <path d="M0,100 L0,78 Q420,52 880,82 T1440,70 L1440,100 Z" fill="rgba(167,219,165,0.28)" />
+                <ellipse cx="1220" cy="78" rx="9" ry="12" fill="#F4A6C1" opacity="0.8" />
+                <ellipse cx="1244" cy="82" rx="8" ry="11" fill="#F7D560" opacity="0.8" />
+                <ellipse cx="220" cy="82" rx="9" ry="12" fill="#A5D8FF" opacity="0.8" />
+            </svg>
+
+            <div class="hut-seasonal-perch hut-perch-br">🐰🥚</div>
+            <div class="hut-seasonal-perch hut-perch-bl">🐣🌷</div>
+        }
+        else if (theme == HutThemeMode.Valentines)
+        {
+            @* Soft Rose Bokeh Glows + Subtle Scalloped Top Border *@
+            <svg class="hut-scene-footer" viewBox="0 0 1440 110" preserveAspectRatio="none">
+                <circle cx="180" cy="60" r="48" fill="rgba(236,72,153,0.08)" />
+                <circle cx="1260" cy="52" r="64" fill="rgba(225,29,72,0.08)" />
+                <path d="M0,110 L0,82 Q360,52 720,82 T1440,76 L1440,110 Z" fill="rgba(251,199,212,0.28)" />
+            </svg>
+
+            <div class="hut-seasonal-perch hut-perch-br">💘🌹</div>
+            <div class="hut-seasonal-perch hut-perch-bl">🧸💌</div>
+        }
+        else if (theme == HutThemeMode.Summer)
+        {
+            @* Sunbeams in top-right + Coastal Ocean Waves along bottom *@
+            <svg class="hut-scene-footer" viewBox="0 0 1440 105" preserveAspectRatio="none">
+                <path d="M0,105 L0,62 Q180,36 360,62 T720,62 T1080,62 T1440,62 L1440,105 Z" fill="rgba(6,182,212,0.18)" />
+                <path d="M0,105 L0,78 Q240,56 480,78 T960,78 T1440,78 L1440,105 Z" fill="rgba(245,158,11,0.2)" />
+            </svg>
+
+            <div class="hut-seasonal-perch hut-perch-tr">☀️</div>
+            <div class="hut-seasonal-perch hut-perch-br">🌴🏖️</div>
+            <div class="hut-seasonal-perch hut-perch-bl">🍉🕶️</div>
         }
         else if (theme == HutThemeMode.Autumn)
         {
-            @* Crisp CSS-drawn falling autumn leaf shapes (no emojis) *@
-            @for (int i = 0; i < 18; i++)
+            @* Crisp CSS-drawn falling autumn leaves *@
+            @for (int i = 0; i < 20; i++)
             {
                 var leftPct = ((i * 37 + 4) % 94) + 3;
                 var sizePx = 7 + (i % 4) * 2;
@@ -46,55 +175,26 @@
                       style="left: @leftPct%; width: @(sizePx)px; height: @(sizePx)px; background: @color; animation-duration: @duration.ToString("0.#")s; animation-delay: @delay.ToString("0.#")s;"></span>
             }
 
-            <div class="hut-seasonal-perch hut-perch-tr">🌾</div>
-            <div class="hut-seasonal-perch hut-perch-bl">🌰🍄</div>
-            <div class="hut-seasonal-perch hut-perch-br">🦊</div>
-        }
-        else if (theme == HutThemeMode.Halloween)
-        {
-            <div class="hut-seasonal-perch hut-perch-tr hut-spider-drop">🕸️<span class="hut-spider">🕷️</span></div>
-            <div class="hut-seasonal-perch hut-perch-tl">🦇</div>
-            <div class="hut-seasonal-perch hut-perch-bl">🐈‍⬛🕯️</div>
-            <div class="hut-seasonal-perch hut-perch-br">🎃👻</div>
-        }
-        else if (theme == HutThemeMode.Easter)
-        {
-            <div class="hut-seasonal-perch hut-perch-tr">🌸🦋</div>
-            <div class="hut-seasonal-perch hut-perch-tl">🌼</div>
-            <div class="hut-seasonal-perch hut-perch-bl">🐣🌷</div>
-            <div class="hut-seasonal-perch hut-perch-br">🐰🥚</div>
-        }
-        else if (theme == HutThemeMode.Valentines)
-        {
-            <div class="hut-seasonal-perch hut-perch-tr">💕✨</div>
-            <div class="hut-seasonal-perch hut-perch-tl">💗</div>
-            <div class="hut-seasonal-perch hut-perch-bl">🧸💌</div>
-            <div class="hut-seasonal-perch hut-perch-br">💘🌹</div>
-        }
-        else if (theme == HutThemeMode.Summer)
-        {
-            <div class="hut-seasonal-perch hut-perch-tr">☀️</div>
-            <div class="hut-seasonal-perch hut-perch-tl">⛵</div>
-            <div class="hut-seasonal-perch hut-perch-bl">🍉🕶️</div>
-            <div class="hut-seasonal-perch hut-perch-br">🌴🏖️</div>
-        }
-        else if (theme == HutThemeMode.Wizarding)
-        {
-            <div class="hut-seasonal-perch hut-perch-tr">🕯️✨</div>
-            <div class="hut-seasonal-perch hut-perch-tl">⚡</div>
-            <div class="hut-seasonal-perch hut-perch-bl">🧹📜</div>
-            <div class="hut-seasonal-perch hut-perch-br">🦉🏰</div>
+            @* Rolling Harvest Woodland Hills *@
+            <svg class="hut-scene-footer" viewBox="0 0 1440 105" preserveAspectRatio="none">
+                <path d="M0,105 L0,68 Q360,34 740,72 T1440,56 L1440,105 Z" fill="rgba(200,90,23,0.16)" />
+                <path d="M0,105 L0,82 Q440,58 900,86 T1440,74 L1440,105 Z" fill="rgba(224,159,62,0.22)" />
+            </svg>
+
+            <div class="hut-seasonal-perch hut-perch-br">🦊🍄</div>
+            <div class="hut-seasonal-perch hut-perch-bl">🌰</div>
         }
     </div>
 }
 
 @code {
     private static readonly string[] _bulbColors = ["#EF4444", "#FBBF24", "#22C55E", "#38BDF8", "#F472B6"];
+    private static readonly string[] _easterColors = ["#F4A6C1", "#A5D8FF", "#F7D560", "#B2F2BB", "#D0BFFF"];
     private static readonly string[] _leafColors = ["#D97706", "#C85A17", "#B45309", "#E09F3E", "#9A3412"];
 
     protected override void OnInitialized() => App.Changed += OnChanged;
 
-    private static bool IsSeasonalTheme(HutThemeMode mode) => mode is
+    private static bool IsFullTheme(HutThemeMode mode) => mode is
         HutThemeMode.Christmas or
         HutThemeMode.Halloween or
         HutThemeMode.Easter or
