@@ -199,8 +199,14 @@ try {
       assert.ok(perchedCount >= 3, `Expected perched characters for ${label}, got ${perchedCount}`);
 
       const fallingCount = await layer.locator('.hut-seasonal-particle').count();
-      if (attr === 'christmas' || attr === 'autumn') {
-        assert.ok(fallingCount >= 10, `Expected falling snow/leaves for ${label}, got ${fallingCount}`);
+      if (attr === 'christmas') {
+        assert.ok(fallingCount >= 20, `Expected pixel snow dots for Christmas, got ${fallingCount}`);
+        const text = await layer.locator('.hut-seasonal-particle').first().innerText();
+        assert.equal(text.trim(), '', 'Snow particles should be pure CSS pixels, not emoji text');
+      } else if (attr === 'autumn') {
+        assert.ok(fallingCount >= 10, `Expected CSS leaf shapes for Autumn, got ${fallingCount}`);
+        const text = await layer.locator('.hut-seasonal-particle').first().innerText();
+        assert.equal(text.trim(), '', 'Leaf particles should be pure CSS shapes, not emoji text');
       } else {
         assert.equal(fallingCount, 0, `Only snow/leaves should fall — ${label} should have 0 falling particles`);
       }

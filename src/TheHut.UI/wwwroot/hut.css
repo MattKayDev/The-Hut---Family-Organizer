@@ -929,26 +929,26 @@ input[type="checkbox"] {
 
 .hut-seasonal-particle {
     position: absolute;
-    top: -10%;
+    top: -12px;
     user-select: none;
-    opacity: 0.85;
     animation-timing-function: linear;
     animation-iteration-count: infinite;
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+}
+
+.hut-snow-dot {
+    background: #FFFFFF;
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+}
+
+.hut-leaf-shape {
+    border-radius: 0 75% 0 75%;
+    opacity: 0.85;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .hut-seasonal-fall {
     animation-name: hutSeasonalFall;
-}
-
-.hut-seasonal-rise {
-    top: auto;
-    bottom: -10%;
-    animation-name: hutSeasonalRise;
-}
-
-.hut-seasonal-drift {
-    animation-name: hutSeasonalDrift;
 }
 
 .hut-seasonal-perch {

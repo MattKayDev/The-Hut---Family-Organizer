@@ -6,7 +6,6 @@
     var theme = App.State.Settings.Theme;
 
     <div class="hut-seasonal-layer" data-seasonal="@theme.ToString().ToLowerInvariant()" aria-hidden="true">
-        @* ONLY Christmas (snow) and Autumn (leaves) ever have falling particles *@
         @if (theme == HutThemeMode.Christmas)
         {
             <div class="hut-christmas-lights">
@@ -17,37 +16,39 @@
                 }
             </div>
 
-            @for (int i = 0; i < 16; i++)
+            @* Crisp pixel-generated falling snow dots (no emojis) *@
+            @for (int i = 0; i < 38; i++)
             {
-                var flake = _snowflakes[i % _snowflakes.Length];
-                var leftPct = ((i * 37 + 5) % 94) + 2;
-                var duration = 11 + (i % 6) * 2.5;
-                var delay = (i % 7) * -2.2;
-                var sizeRem = 0.85 + (i % 4) * 0.25;
-                <span class="hut-seasonal-particle hut-seasonal-fall"
-                      style="left: @leftPct%; font-size: @sizeRem.ToString("0.##")rem; animation-duration: @duration.ToString("0.#")s; animation-delay: @delay.ToString("0.#")s;">@flake</span>
+                var leftPct = ((i * 29 + 3) % 98) + 1;
+                var sizePx = 3 + (i % 4);
+                var duration = 8 + (i % 7) * 1.8;
+                var delay = (i % 9) * -1.7;
+                var opacity = 0.55 + (i % 4) * 0.12;
+                <span class="hut-seasonal-particle hut-snow-dot hut-seasonal-fall"
+                      style="left: @leftPct%; width: @(sizePx)px; height: @(sizePx)px; opacity: @opacity.ToString("0.##"); animation-duration: @duration.ToString("0.#")s; animation-delay: @delay.ToString("0.#")s;"></span>
             }
 
-            <div class="hut-seasonal-perch hut-perch-tr">🔔✨</div>
+            <div class="hut-seasonal-perch hut-perch-tr">🔔</div>
             <div class="hut-seasonal-perch hut-perch-bl">⛄🎁</div>
             <div class="hut-seasonal-perch hut-perch-br">🎅🎄</div>
         }
         else if (theme == HutThemeMode.Autumn)
         {
-            @for (int i = 0; i < 12; i++)
+            @* Crisp CSS-drawn falling autumn leaf shapes (no emojis) *@
+            @for (int i = 0; i < 18; i++)
             {
-                var leaf = _leaves[i % _leaves.Length];
-                var leftPct = ((i * 41 + 6) % 92) + 3;
-                var duration = 12 + (i % 5) * 2.4;
-                var delay = (i % 6) * -2.5;
-                var sizeRem = 1.0 + (i % 3) * 0.25;
-                <span class="hut-seasonal-particle hut-seasonal-fall"
-                      style="left: @leftPct%; font-size: @sizeRem.ToString("0.##")rem; animation-duration: @duration.ToString("0.#")s; animation-delay: @delay.ToString("0.#")s;">@leaf</span>
+                var leftPct = ((i * 37 + 4) % 94) + 3;
+                var sizePx = 7 + (i % 4) * 2;
+                var duration = 10 + (i % 6) * 2.1;
+                var delay = (i % 7) * -2.2;
+                var color = _leafColors[i % _leafColors.Length];
+                <span class="hut-seasonal-particle hut-leaf-shape hut-seasonal-fall"
+                      style="left: @leftPct%; width: @(sizePx)px; height: @(sizePx)px; background: @color; animation-duration: @duration.ToString("0.#")s; animation-delay: @delay.ToString("0.#")s;"></span>
             }
 
             <div class="hut-seasonal-perch hut-perch-tr">🌾</div>
             <div class="hut-seasonal-perch hut-perch-bl">🌰🍄</div>
-            <div class="hut-seasonal-perch hut-perch-br">🦊🍂</div>
+            <div class="hut-seasonal-perch hut-perch-br">🦊</div>
         }
         else if (theme == HutThemeMode.Halloween)
         {
@@ -82,8 +83,7 @@
 
 @code {
     private static readonly string[] _bulbColors = ["#EF4444", "#FBBF24", "#22C55E", "#38BDF8", "#F472B6"];
-    private static readonly string[] _snowflakes = ["❄️", "❅", "❆"];
-    private static readonly string[] _leaves = ["🍁", "🍂"];
+    private static readonly string[] _leafColors = ["#D97706", "#C85A17", "#B45309", "#E09F3E", "#9A3412"];
 
     protected override void OnInitialized() => App.Changed += OnChanged;
 
