@@ -1,0 +1,180 @@
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.IsGiftVaultOpen)
+{
+    <div class="hut-modal-backdrop" @onclick="CloseVault">
+        <div class="hut-modal" style="max-width: 580px;" @onclick:stopPropagation="true">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">🎁 Private Gift Vault &amp; Birthdays</h2>
+                <button type="button" class="hut-btn hut-btn-sm" @onclick="CloseVault">✕ Close</button>
+            </div>
+
+            @if (_unlockedMember is null)
+            {
+                <p class="hut-muted" style="margin-top: 0;">
+                    Each family member has their own private PIN so adults can keep surprise gift ideas hidden from each other!
+                </p>
+
+                <div class="hut-field">
+                    <label>Who is unlocking their Gift Vault?</label>
+                    <div class="hut-chip-row">
+                        @foreach (var m in App.State.Members.Where(m => !string.IsNullOrWhiteSpace(m.PersonalPin)))
+                        {
+                            <button type="button"
+                                    class="hut-chip @(_selectedMemberId == m.Id ? "selected" : "")"
+                                    style="border-color: @m.ColorHex;"
+                                    @onclick="() => { _selectedMemberId = m.Id; _pinError = null; }">
+                                @m.Avatar @m.Name
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="hut-field">
+                    <label>Enter Personal PIN (Demo: Matt = <code>1111</code>, Sarah = <code>2222</code>)</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input class="hut-input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN"
+                               @bind="_pinInput" @onkeydown="HandlePinKeyDown" />
+                        <button type="button" class="hut-btn hut-btn-primary" @onclick="TryUnlock">Unlock 🔓</button>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_pinError))
+                    {
+                        <div style="color: var(--hut-danger); font-weight: 700; margin-top: 6px; font-size: 0.85rem;">@_pinError</div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="hut-banner" style="background: color-mix(in srgb, var(--hut-sage) 16%, var(--hut-surface)); border-color: var(--hut-sage);">
+                    <div>🔓 Unlocked as <strong>@_unlockedMember.Avatar @_unlockedMember.Name</strong> — only your private gift ideas are visible.</div>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="LockVault">🔒 Lock</button>
+                </div>
+
+                @foreach (var b in App.State.Birthdays.OrderBy(HutAppState.DaysUntilBirthday))
+                {
+                    var myIdeas = b.PrivateGiftIdeas.Where(g => g.OwnerMemberId == _unlockedMember.Id).ToList();
+                    var days = HutAppState.DaysUntilBirthday(b);
+
+                    <div class="hut-row-item" style="flex-direction: column; align-items: stretch; border-left-color: @_unlockedMember.ColorHex;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong>🎂 @b.PersonName</strong>
+                            <span class="hut-badge">@(days == 0 ? "Today!" : $"In {days} days") · @b.Day/@b.Month</span>
+                        </div>
+
+                        @if (myIdeas.Count == 0)
+                        {
+                            <div class="hut-muted" style="font-size: 0.82rem;">No private gift ideas saved yet.</div>
+                        }
+                        else
+                        {
+                            @foreach (var idea in myIdeas)
+                            {
+                                <div style="display: flex; align-items: center; gap: 8px; padding-top: 4px;">
+                                    <button type="button"
+                                            class="hut-check-circle @(idea.IsPurchased ? "done" : "")"
+                                            style="width: 26px; height: 26px; font-size: 0.8rem;"
+                                            @onclick="() => ToggleGiftPurchasedAsync(idea)">
+                                        @(idea.IsPurchased ? "✓" : "")
+                                    </button>
+                                    <span style="flex: 1; @(idea.IsPurchased ? "text-decoration: line-through; opacity: 0.6;" : "")">@idea.Idea</span>
+                                    <button type="button" class="hut-btn hut-btn-sm" style="min-height: 26px; padding: 2px 8px;" @onclick="() => DeleteGiftAsync(b, idea)">✕</button>
+                                </div>
+                            }
+                        }
+
+                        <div style="display: flex; gap: 6px; margin-top: 6px;">
+                            <input class="hut-input" style="min-height: 36px; font-size: 0.86rem;"
+                                   placeholder="Add secret gift idea for @b.PersonName..."
+                                   value="@GetDraft(b.Id)"
+                                   @oninput="e => _draftIdeas[b.Id] = e.Value?.ToString() ?? string.Empty" />
+                            <button type="button" class="hut-btn hut-btn-sm hut-btn-primary" @onclick="() => AddGiftIdeaAsync(b)">+ Add</button>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private Guid? _selectedMemberId;
+    private FamilyMember? _unlockedMember;
+    private string _pinInput = string.Empty;
+    private string? _pinError;
+    private readonly Dictionary<Guid, string> _draftIdeas = [];
+
+    protected override void OnInitialized()
+    {
+        App.Changed += OnChanged;
+        _selectedMemberId = App.State.Members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.PersonalPin))?.Id;
+    }
+
+    private string GetDraft(Guid birthdayId) => _draftIdeas.TryGetValue(birthdayId, out var v) ? v : string.Empty;
+
+    private void HandlePinKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") TryUnlock();
+    }
+
+    private void TryUnlock()
+    {
+        var member = App.State.Members.FirstOrDefault(m => m.Id == _selectedMemberId)
+            ?? App.State.Members.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.PersonalPin));
+        if (member is null) return;
+
+        if (string.Equals(_pinInput.Trim(), member.PersonalPin, StringComparison.Ordinal))
+        {
+            _unlockedMember = member;
+            _pinInput = string.Empty;
+            _pinError = null;
+        }
+        else
+        {
+            _pinError = $"Incorrect PIN for {member.Name}.";
+        }
+    }
+
+    private void LockVault()
+    {
+        _unlockedMember = null;
+        _pinInput = string.Empty;
+        _pinError = null;
+    }
+
+    private void CloseVault()
+    {
+        LockVault();
+        App.SetGiftVault(false);
+    }
+
+    private async Task AddGiftIdeaAsync(BirthdayEntry birthday)
+    {
+        if (_unlockedMember is null) return;
+        var text = GetDraft(birthday.Id).Trim();
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        birthday.PrivateGiftIdeas.Add(new PrivateGiftIdea
+        {
+            OwnerMemberId = _unlockedMember.Id,
+            Idea = text
+        });
+        _draftIdeas[birthday.Id] = string.Empty;
+        await App.SaveAsync();
+    }
+
+    private async Task ToggleGiftPurchasedAsync(PrivateGiftIdea idea)
+    {
+        idea.IsPurchased = !idea.IsPurchased;
+        await App.SaveAsync();
+    }
+
+    private async Task DeleteGiftAsync(BirthdayEntry birthday, PrivateGiftIdea idea)
+    {
+        birthday.PrivateGiftIdeas.Remove(idea);
+        await App.SaveAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

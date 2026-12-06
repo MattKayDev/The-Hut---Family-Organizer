@@ -131,6 +131,39 @@ window.hutInterop = (() => {
         getCanvasDataUrl: (canvasId) => {
             const c = canvases[canvasId];
             return c ? c.canvas.toDataURL('image/png') : null;
+        },
+        speakText: (text) => {
+            try {
+                if (!('speechSynthesis' in window)) return false;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.rate = 0.98;
+                u.pitch = 1.0;
+                window.speechSynthesis.speak(u);
+                return true;
+            } catch {
+                return false;
+            }
+        },
+        playChime: () => {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const notes = [523.25, 659.25, 783.99];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.11);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.11 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + i * 0.11);
+                    osc.stop(ctx.currentTime + i * 0.11 + 0.36);
+                });
+            } catch { }
         }
     };
 })();

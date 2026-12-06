@@ -1,0 +1,53 @@
+@using QRCoder
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.IsWifiModalOpen)
+{
+    var ssid = App.State.Settings.GuestWifiSsid ?? "TheHut-Guest";
+    var pass = App.State.Settings.GuestWifiPassword ?? string.Empty;
+    var sec = string.IsNullOrWhiteSpace(pass) ? "nopass" : App.State.Settings.GuestWifiSecurity;
+    var payload = $"WIFI:T:{sec};S:{EscapeWifi(ssid)};P:{EscapeWifi(pass)};;";
+    var svg = GenerateQrSvg(payload);
+
+    <div class="hut-modal-backdrop" @onclick="() => App.SetWifiModal(false)">
+        <div class="hut-modal" style="text-align: center; max-width: 420px;" @onclick:stopPropagation="true">
+            <div class="hut-card-header" style="justify-content: center; margin-bottom: 8px;">
+                <h2 class="hut-card-title">📶 Guest Wi-Fi</h2>
+            </div>
+            <p class="hut-muted" style="margin-top: 0;">Point your phone camera at this QR code to connect automatically.</p>
+
+            <div style="background: #FFFFFF; padding: 16px; border-radius: 16px; display: inline-block; margin: 8px 0 14px; border: 1px solid var(--hut-border);">
+                @((MarkupString)svg)
+            </div>
+
+            <div style="font-weight: 800; font-size: 1.05rem;">@ssid</div>
+            @if (!string.IsNullOrWhiteSpace(pass))
+            {
+                <div class="hut-muted" style="font-size: 0.85rem; margin-top: 2px;">Password: <code>@pass</code></div>
+            }
+
+            <div style="margin-top: 18px; display: flex; justify-content: center; gap: 10px;">
+                <a class="hut-btn hut-btn-sm" href="settings" @onclick="() => App.SetWifiModal(false)" style="text-decoration: none;">Edit Wi-Fi</a>
+                <button type="button" class="hut-btn hut-btn-primary" @onclick="() => App.SetWifiModal(false)">Done</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private static string GenerateQrSvg(string payload)
+    {
+        using var gen = new QRCodeGenerator();
+        using var data = gen.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M);
+        var qr = new SvgQRCode(data);
+        return qr.GetGraphic(new System.Drawing.Size(210, 210), "#1E1E1E", "#FFFFFF", drawQuietZones: false);
+    }
+
+    private static string EscapeWifi(string val) => val.Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace(":", "\\:");
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

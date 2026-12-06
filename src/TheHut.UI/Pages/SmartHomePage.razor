@@ -110,7 +110,10 @@
                             <div style="font-weight: 800;">📹 @cam.Name</div>
                             <div class="hut-muted" style="font-size: 0.78rem;">@cam.RoomName · @(cam.Model ?? "Camera") · @(cam.LocalIpAddress ?? cam.ExternalEntityId)</div>
                         </div>
-                        <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-sage) 22%, transparent); color: var(--hut-sage);">● LIVE</span>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <button type="button" class="hut-btn hut-btn-sm" @onclick="() => App.TriggerDoorbellAlertAsync(cam)">🔔 Test Pop-Up</button>
+                            <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-sage) 22%, transparent); color: var(--hut-sage);">● LIVE</span>
+                        </div>
                     </div>
 
                     @if (!string.IsNullOrWhiteSpace(cam.StreamOrSnapshotUrl))

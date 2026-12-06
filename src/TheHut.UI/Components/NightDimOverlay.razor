@@ -1,0 +1,29 @@
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.IsNightDimActive)
+{
+    <div class="hut-night-dim" @onclick="() => App.ToggleNightDim(false)">
+        <div style="text-align: center;">
+            <div style="font-size: clamp(4rem, 11vw, 8rem); font-weight: 800; letter-spacing: -0.04em; color: rgba(255, 190, 140, 0.55); line-height: 1;">
+                @DateTime.Now.ToString("HH:mm")
+            </div>
+            <div style="font-size: 1.2rem; color: rgba(255, 190, 140, 0.38); margin-top: 10px;">
+                @DateTime.Now.ToString("dddd, d MMMM")
+                @if (App.Weather is not null)
+                {
+                    <span> · @App.Weather.TemperatureC°C</span>
+                }
+            </div>
+            <div style="font-size: 0.8rem; color: rgba(255, 255, 255, 0.22); margin-top: 28px;">
+                🌙 Quiet Hours Night Clock — Tap anywhere to wake
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => App.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

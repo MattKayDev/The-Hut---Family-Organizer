@@ -2,6 +2,34 @@
 @implements IDisposable
 @inject HutAppState App
 
+@if (App.State.Settings.Features.EnableQuickPings && App.State.Pings.Count > 0)
+{
+    var latestPing = App.State.Pings[0];
+    var sender = App.GetMember(latestPing.SenderMemberId);
+    <div class="hut-banner" style="background: color-mix(in srgb, var(--hut-accent) 16%, var(--hut-surface)); border-color: var(--hut-accent);">
+        <div>
+            🔔 <strong>@(sender is not null ? $"{sender.Avatar} {sender.Name}" : "Family Ping"):</strong> @latestPing.Message
+            <span class="hut-muted" style="font-size: 0.78rem; margin-left: 6px;">@latestPing.CreatedAtUtc.ToLocalTime().ToString("HH:mm")</span>
+        </div>
+        <button type="button" class="hut-btn hut-btn-sm" @onclick="() => App.DismissPingAsync(latestPing.Id)">Got it ✓</button>
+    </div>
+}
+
+@{
+    var activeBins = App.GetActiveBinReminders();
+}
+@if (activeBins.Count > 0)
+{
+    <div class="hut-banner" style="background: color-mix(in srgb, var(--hut-sage) 18%, var(--hut-surface)); border-color: var(--hut-sage);">
+        <div>
+            @foreach (var bin in activeBins)
+            {
+                <span style="margin-right: 14px;">@bin.Icon <strong>@bin.Label</strong> — @(bin.CollectionDay == DateTime.Today.DayOfWeek ? "Collection Today!" : "Put out tonight!")</span>
+            }
+        </div>
+    </div>
+}
+
 @if (App.IsStandaloneMode && !_hideStandaloneNotice)
 {
     <div class="hut-banner">
@@ -36,7 +64,13 @@
         <section class="hut-card">
             <div class="hut-card-header">
                 <h2 class="hut-card-title">📅 Today &amp; Coming Up</h2>
-                <a class="hut-btn hut-btn-sm" href="calendar" style="text-decoration: none;">Full Calendar →</a>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    @if (App.State.Settings.Features.EnableMagicImport)
+                    {
+                        <button type="button" class="hut-btn hut-btn-sm hut-btn-sage" @onclick="() => App.SetMagicImport(true)">✨ Magic Import</button>
+                    }
+                    <a class="hut-btn hut-btn-sm" href="calendar" style="text-decoration: none;">Full Calendar →</a>
+                </div>
             </div>
 
             @{
@@ -219,6 +253,57 @@
                 <button class="hut-btn hut-btn-primary" @onclick="AddCustomTimer">Start</button>
             </div>
         </section>
+
+        <!-- Kids' Routine Focus Mode & Quick Pings -->
+        @if (App.State.Settings.Features.EnableKidsRoutineMode && App.State.Routines.Count > 0)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">🎒 Guided Routines</h2>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    @foreach (var r in App.State.Routines)
+                    {
+                        <button type="button" class="hut-btn hut-btn-primary" @onclick="() => App.StartRoutine(r)">
+                            @r.Icon @r.Title (@(r.TargetMinutes)m)
+                        </button>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (App.State.Settings.Features.EnableBirthdaysAndGifts && App.State.Birthdays.Count > 0)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">🎂 Upcoming Birthdays</h2>
+                    <button type="button" class="hut-btn hut-btn-sm hut-btn-primary" @onclick="() => App.SetGiftVault(true)">🎁 Private Gift Vault (PIN)</button>
+                </div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    @foreach (var b in App.State.Birthdays.OrderBy(HutAppState.DaysUntilBirthday).Take(3))
+                    {
+                        var days = HutAppState.DaysUntilBirthday(b);
+                        <div class="hut-pill">
+                            🎂 <strong>@b.PersonName</strong> · @(days == 0 ? "Today!" : $"in {days}d")
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (App.State.Settings.Features.EnableQuickPings)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">📣 Quick Family Pings</h2>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(App.State.Members.FirstOrDefault()?.Id, "At the store — need anything added to the list?")'>🛒 At the Store</button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(App.State.Members.FirstOrDefault()?.Id, "Heading home now!")'>🚗 Heading Home</button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => App.SendQuickPingAsync(App.State.Members.FirstOrDefault()?.Id, "Dinner is ready — come to the kitchen!")'>🍽️ Dinner's Ready</button>
+                </div>
+            </section>
+        }
 
         <!-- Pinned Notes -->
         <section class="hut-card">

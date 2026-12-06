@@ -62,6 +62,48 @@ try {
     assert.equal(await page.getByRole('button', { name: firstLabel }).count(), 0, 'Completed chore should remain hidden after reload');
   });
 
+  await test('Life-Improvement Features: Bins, Pings, Wi-Fi QR, Night Clock, Routine Mode, Magic Import & Per-Person PIN Gift Vault', async () => {
+    await page.locator('.hut-rail a.hut-nav-item[href=""]').click();
+    await page.waitForSelector('text=Recycling & Food Waste Bins');
+
+    // Quick Family Ping
+    await page.getByRole('button', { name: '🛒 At the Store' }).click();
+    await page.waitForSelector('text=At the store — need anything added to the list?');
+    await page.getByRole('button', { name: 'Got it ✓' }).click();
+
+    // Guest Wi-Fi Offline SVG QR Modal
+    await page.getByRole('button', { name: '📶 Wi-Fi' }).click();
+    await page.waitForSelector('.hut-modal svg');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+
+    // Quiet Hours Night Dim Overlay
+    await page.getByRole('button', { name: '🌙 Night' }).click();
+    await page.waitForSelector('.hut-night-dim');
+    await page.locator('.hut-night-dim').click();
+    await page.waitForSelector('.hut-night-dim', { state: 'detached' });
+
+    // Kids' Guided Routine Focus Mode
+    await page.getByRole('button', { name: /Morning School Routine/ }).click();
+    await page.waitForSelector('text=Brush teeth & wash face');
+    await page.getByRole('button', { name: '✕ Exit' }).click();
+
+    // Magic Import (Groceries)
+    await page.getByRole('button', { name: '✨ Magic Import' }).click();
+    await page.getByRole('button', { name: '🛒 Extract Groceries' }).click();
+    await page.locator('.hut-modal textarea').fill('Strawberries, Greek Yogurt');
+    await page.getByRole('button', { name: '✨ Extract Preview' }).click();
+    await page.getByRole('button', { name: /Import 2 Items/ }).click();
+    await page.getByRole('button', { name: '✕ Close' }).click();
+
+    // Per-Person PIN-Locked Gift Vault: Matt (1111) sees Matt's secret gift for Sarah, NOT Sarah's secret gift for Matt
+    await page.getByRole('button', { name: '🎁 Private Gift Vault (PIN)' }).click();
+    await page.getByPlaceholder('Enter PIN').fill('1111');
+    await page.getByRole('button', { name: 'Unlock 🔓' }).click();
+    await page.waitForSelector('text=Spa day voucher');
+    assert.equal(await page.locator('text=Raspberry Pi 5 case').count(), 0, 'Matt must NOT see Sarah\'s private gift idea for Matt!');
+    await page.getByRole('button', { name: '✕ Close' }).click();
+  });
+
   await test('Home Screen: Dinner push to groceries & Kitchen Timer work', async () => {
     await page.getByRole('button', { name: '+ Push to Groceries' }).click();
     await page.waitForSelector('text=✓ Added to Groceries');
@@ -163,6 +205,10 @@ try {
     assert.notEqual(await toggleBtn.getAttribute('aria-pressed'), prev, 'Smart light toggle did not flip state');
 
     await page.getByRole('button', { name: '📹 Cameras' }).click();
+    await page.getByRole('button', { name: '🔔 Test Pop-Up' }).first().click();
+    await page.waitForSelector('text=Doorbell / Person Detected');
+    await page.getByRole('button', { name: /Dismiss/ }).click();
+
     await page.locator('img[alt="Front Door Camera"]').click();
     await page.waitForSelector('button:has-text("✕ Close")');
     await page.getByRole('button', { name: '✕ Close' }).click();

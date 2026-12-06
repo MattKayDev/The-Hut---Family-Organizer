@@ -1,0 +1,73 @@
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.ActiveDoorbellCamera is not null)
+{
+    var cam = App.ActiveDoorbellCamera;
+    <div class="hut-modal-backdrop" style="z-index: 300;" @onclick="App.DismissDoorbellAlert">
+        <div class="hut-modal" style="max-width: 720px; border: 3px solid var(--hut-accent);" @onclick:stopPropagation="true">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">🚪 Doorbell / Person Detected — @cam.Name</h2>
+                <button type="button" class="hut-btn hut-btn-primary hut-btn-sm" @onclick="App.DismissDoorbellAlert">Dismiss (@_secondsLeft s)</button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(cam.StreamOrSnapshotUrl))
+            {
+                <img src="@cam.StreamOrSnapshotUrl" alt="@cam.Name" style="width: 100%; max-height: 420px; object-fit: cover; border-radius: 14px;" />
+            }
+            <div class="hut-muted" style="margin-top: 10px; font-size: 0.85rem;">
+                @(cam.Model ?? "Tapo Camera") · @(cam.LocalIpAddress ?? cam.ExternalEntityId) · Auto-closes in @_secondsLeft seconds
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private int _secondsLeft = 30;
+    private Guid? _lastCamId;
+    private PeriodicTimer? _timer;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnInitialized()
+    {
+        App.Changed += OnChanged;
+        _cts = new CancellationTokenSource();
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        _ = TickAsync(_cts.Token);
+    }
+
+    private async Task TickAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (await _timer!.WaitForNextTickAsync(ct))
+            {
+                if (App.ActiveDoorbellCamera is not null)
+                {
+                    _secondsLeft--;
+                    if (_secondsLeft <= 0)
+                        App.DismissDoorbellAlert();
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void OnChanged()
+    {
+        if (App.ActiveDoorbellCamera?.Id != _lastCamId)
+        {
+            _lastCamId = App.ActiveDoorbellCamera?.Id;
+            _secondsLeft = 30;
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        App.Changed -= OnChanged;
+        _cts?.Cancel();
+        _timer?.Dispose();
+        _cts?.Dispose();
+    }
+}

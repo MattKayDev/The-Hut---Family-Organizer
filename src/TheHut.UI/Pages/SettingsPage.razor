@@ -21,6 +21,9 @@
         <button type="button" class="hut-settings-nav-btn @(_section == "appearance" ? "active" : "")" @onclick='() => _section = "appearance"'>
             🎨 General &amp; Themes
         </button>
+        <button type="button" class="hut-settings-nav-btn @(_section == "features" ? "active" : "")" @onclick='() => _section = "features"'>
+            🧩 Optional Features
+        </button>
         <button type="button" class="hut-settings-nav-btn @(_section == "display" ? "active" : "")" @onclick='() => _section = "display"'>
             📱 Display &amp; Kiosk
         </button>
@@ -104,6 +107,69 @@
                 </div>
             </section>
         }
+        else if (_section == "features")
+        {
+            var f = App.State.Settings.Features;
+            <section class="hut-card">
+                <h2 class="hut-card-title" style="margin-bottom: 10px;">🧩 Optional Life-Improvement Features</h2>
+                <p class="hut-muted" style="margin-top: 0;">Turn individual modules on or off to keep your wall display as minimal or rich as you like.</p>
+
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableBinReminders" @onchange="e => ToggleFeatureAsync(x => x.EnableBinReminders = e.Value is true)" />
+                        ♻️ Bin &amp; Recycling Night Reminders
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableKidsRoutineMode" @onchange="e => ToggleFeatureAsync(x => x.EnableKidsRoutineMode = e.Value is true)" />
+                        🎒 Kids' Guided Routine Mode (Morning / Bedtime Timer)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableDinnerSpinner" @onchange="e => ToggleFeatureAsync(x => x.EnableDinnerSpinner = e.Value is true)" />
+                        🎰 "Spin for Dinner" Family Meal Picker
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableNightDimMode" @onchange="e => ToggleFeatureAsync(x => x.EnableNightDimMode = e.Value is true)" />
+                        🌙 Quiet Hours Night Clock (Dim Bedside Mode)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableAutoSeasonalTheme" @onchange="OnAutoSeasonalToggleAsync" />
+                        🗓️ Auto-Seasonal Theme Switching (auto-switches on holiday dates)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableGuestWifiQr" @onchange="e => ToggleFeatureAsync(x => x.EnableGuestWifiQr = e.Value is true)" />
+                        📶 1-Tap Guest Wi-Fi QR Code in Top Bar
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableBirthdaysAndGifts" @onchange="e => ToggleFeatureAsync(x => x.EnableBirthdaysAndGifts = e.Value is true)" />
+                        🎂 Birthdays &amp; Per-Person PIN-Locked Gift Vault
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableQuickPings" @onchange="e => ToggleFeatureAsync(x => x.EnableQuickPings = e.Value is true)" />
+                        📣 Quick Family Pings ("At the Store", "Heading Home", "Dinner's Ready")
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableMorningBriefing" @onchange="e => ToggleFeatureAsync(x => x.EnableMorningBriefing = e.Value is true)" />
+                        🔊 Spoken Morning Briefing (Web Speech)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableMagicImport" @onchange="e => ToggleFeatureAsync(x => x.EnableMagicImport = e.Value is true)" />
+                        ✨ Magic Import (Extract Calendar Events &amp; Groceries from Text)
+                    </label>
+                </div>
+
+                <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">📶 Guest Wi-Fi QR Settings</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="hut-field">
+                        <label>Wi-Fi Network Name (SSID)</label>
+                        <input class="hut-input" @bind="App.State.Settings.GuestWifiSsid" />
+                    </div>
+                    <div class="hut-field">
+                        <label>Wi-Fi Password</label>
+                        <input class="hut-input" @bind="App.State.Settings.GuestWifiPassword" />
+                    </div>
+                </div>
+            </section>
+        }
         else if (_section == "display")
         {
             <section class="hut-card">
@@ -144,11 +210,20 @@
                         <div style="flex: 1;">
                             <strong>@m.Name</strong>
                             <span class="hut-badge" style="margin-left: 6px;">@m.Role</span>
+                            @if (!string.IsNullOrWhiteSpace(m.PersonalPin))
+                            {
+                                <span class="hut-badge" style="margin-left: 4px;">🔒 PIN Set</span>
+                            }
                             @if (m.Role == MemberRole.Kid)
                             {
-                                <span class="hut-badge" style="margin-left: 4px;">⭐ @m.StarsBalance</span>
+                                <span class="hut-badge" style="margin-left: 4px;">@App.ThemePack.CurrencyIcon @m.StarsBalance</span>
                             }
                         </div>
+                        <input class="hut-input" type="password" inputmode="numeric" maxlength="8"
+                               placeholder="PIN"
+                               style="width: 84px; min-height: 34px; font-size: 0.82rem;"
+                               value="@m.PersonalPin"
+                               @onchange="e => UpdateMemberPinAsync(m, e.Value?.ToString())" />
                         <button type="button" class="hut-btn hut-btn-sm" @onclick="() => RemoveMemberAsync(m)">✕</button>
                     </div>
                 }
@@ -327,6 +402,30 @@
         App.State.Settings.Theme = theme;
         await App.SaveAsync();
         _statusMsg = $"Theme switched to {theme}.";
+    }
+
+    private async Task ToggleFeatureAsync(Action<HutFeatureFlags> update)
+    {
+        update(App.State.Settings.Features);
+        await App.SaveAsync();
+        _statusMsg = "Feature preference updated!";
+    }
+
+    private async Task OnAutoSeasonalToggleAsync(ChangeEventArgs e)
+    {
+        App.State.Settings.Features.EnableAutoSeasonalTheme = e.Value is true;
+        App.ApplyAutoSeasonalIfEnabled();
+        await App.SaveAsync();
+        _statusMsg = App.State.Settings.Features.EnableAutoSeasonalTheme
+            ? "Auto-Seasonal Theme enabled!"
+            : "Auto-Seasonal Theme disabled.";
+    }
+
+    private async Task UpdateMemberPinAsync(FamilyMember member, string? pin)
+    {
+        member.PersonalPin = string.IsNullOrWhiteSpace(pin) ? null : pin.Trim();
+        await App.SaveAsync();
+        _statusMsg = $"Updated personal PIN for {member.Name}.";
     }
 
     private async Task OnSeasonalEffectsToggleAsync(ChangeEventArgs e)

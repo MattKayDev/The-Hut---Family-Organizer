@@ -3,12 +3,45 @@
 @inject HutAppState App
 
 <div class="hut-grid-2">
-    <!-- Left: Weekly Meal Planner -->
-    <section class="hut-card">
-        <div class="hut-card-header">
-            <h1 class="hut-card-title" style="font-size: 1.35rem;">🍽️ Weekly Meal Plan</h1>
-            <button class="hut-btn hut-btn-primary hut-btn-sm" @onclick="OpenNewMealModal">+ Plan Meal</button>
-        </div>
+    <!-- Left: Weekly Meal Planner & Dinner Spinner -->
+    <div style="display: flex; flex-direction: column; gap: 18px;">
+        @if (App.State.Settings.Features.EnableDinnerSpinner && App.State.MealFavorites.Count > 0)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">🎰 Spin for Dinner</h2>
+                    <button type="button" class="hut-btn hut-btn-primary hut-btn-sm" disabled="@_isSpinning" @onclick="SpinDinnerAsync">
+                        @(_isSpinning ? "Spinning..." : "🎲 Spin the Wheel")
+                    </button>
+                </div>
+
+                @if (_spunMeal is null)
+                {
+                    <p class="hut-muted" style="margin: 0;">Can't decide what to cook tonight? Tap Spin to pick from your @App.State.MealFavorites.Count family favorites!</p>
+                }
+                else
+                {
+                    <div class="hut-row-item" style="border-left-color: var(--hut-amber); margin-bottom: 0; justify-content: space-between; flex-wrap: wrap;">
+                        <div>
+                            <div style="font-size: 1.1rem; font-weight: 800;">🍽️ @_spunMeal.Title</div>
+                            <div class="hut-muted" style="font-size: 0.82rem;">@_spunMeal.Tag @(!string.IsNullOrWhiteSpace(_spunMeal.IngredientsCsv) ? $"· {_spunMeal.IngredientsCsv}" : "")</div>
+                        </div>
+                        @if (!_isSpinning)
+                        {
+                            <button type="button" class="hut-btn hut-btn-sm hut-btn-sage" @onclick="AssignSpunMealToTonightAsync">
+                                ✓ Set for Tonight
+                            </button>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
+        <section class="hut-card">
+            <div class="hut-card-header">
+                <h1 class="hut-card-title" style="font-size: 1.35rem;">🍽️ Weekly Meal Plan</h1>
+                <button class="hut-btn hut-btn-primary hut-btn-sm" @onclick="OpenNewMealModal">+ Plan Meal</button>
+            </div>
 
         @{
             var today = DateOnly.FromDateTime(DateTime.Today);
@@ -56,7 +89,8 @@
                 }
             </div>
         }
-    </section>
+        </section>
+    </div>
 
     <!-- Right: Shared Real-Time Lists -->
     <section class="hut-card">
@@ -189,10 +223,43 @@
     private string _newItemTitle = string.Empty;
     private bool _showMealModal;
     private bool _showChecked;
+    private bool _isSpinning;
+    private SavedMealFavorite? _spunMeal;
     private readonly HashSet<Guid> _slidingIds = [];
     private MealEntry _newMeal = new();
 
     protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private async Task SpinDinnerAsync()
+    {
+        if (App.State.MealFavorites.Count == 0 || _isSpinning) return;
+        _isSpinning = true;
+        var rng = Random.Shared;
+        for (int i = 0; i < 8; i++)
+        {
+            _spunMeal = App.State.MealFavorites[rng.Next(App.State.MealFavorites.Count)];
+            StateHasChanged();
+            await Task.Delay(75);
+        }
+        _isSpinning = false;
+        StateHasChanged();
+    }
+
+    private async Task AssignSpunMealToTonightAsync()
+    {
+        if (_spunMeal is null) return;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        App.State.Meals.RemoveAll(m => m.Date == today && m.Slot == MealSlot.Dinner);
+        App.State.Meals.Add(new MealEntry
+        {
+            HouseholdId = App.State.Household.Id,
+            Date = today,
+            Slot = MealSlot.Dinner,
+            Title = _spunMeal.Title,
+            IngredientsCsv = _spunMeal.IngredientsCsv
+        });
+        await App.SaveAsync();
+    }
 
     private void OpenNewMealModal() => OpenNewMealModalForDate(DateOnly.FromDateTime(DateTime.Today));
 

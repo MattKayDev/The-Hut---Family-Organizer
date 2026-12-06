@@ -1,0 +1,164 @@
+@using System.Text.RegularExpressions
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.IsMagicImportOpen)
+{
+    <div class="hut-modal-backdrop" @onclick="CloseModal">
+        <div class="hut-modal" style="max-width: 600px;" @onclick:stopPropagation="true">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">✨ Magic Import</h2>
+                <button type="button" class="hut-btn hut-btn-sm" @onclick="CloseModal">✕ Close</button>
+            </div>
+
+            <p class="hut-muted" style="margin-top: 0;">
+                Paste text from a school email, sports schedule, or shopping message — The Hut will extract calendar events or grocery items automatically (works 100% locally!).
+            </p>
+
+            <div class="hut-tabs" style="margin-bottom: 12px;">
+                <button type="button" class="hut-tab @(_mode == "events" ? "active" : "")" @onclick='() => _mode = "events"'>📅 Extract Events</button>
+                <button type="button" class="hut-tab @(_mode == "groceries" ? "active" : "")" @onclick='() => _mode = "groceries"'>🛒 Extract Groceries</button>
+            </div>
+
+            <div class="hut-field">
+                <textarea class="hut-textarea" style="min-height: 120px;" @bind="_rawText"
+                          placeholder="@(_mode == "events"
+                              ? "e.g.\nSports Day - Friday 14:00 at Oakwood Field\nScience Fair - 2026-12-18 10:00"
+                              : "e.g. Milk, Eggs, Bread, Apples, Chicken breast, Pasta")"></textarea>
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+                <button type="button" class="hut-btn hut-btn-primary" @onclick="ParseText">✨ Extract Preview</button>
+                @if (_parsedEvents.Count > 0 || _parsedGroceries.Count > 0)
+                {
+                    <button type="button" class="hut-btn hut-btn-sage" @onclick="CommitImportAsync">
+                        ✓ Import @(_mode == "events" ? $"{_parsedEvents.Count} Events" : $"{_parsedGroceries.Count} Items")
+                    </button>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_status))
+            {
+                <div style="font-weight: 700; color: var(--hut-sage); margin-bottom: 10px;">@_status</div>
+            }
+
+            @if (_mode == "events" && _parsedEvents.Count > 0)
+            {
+                @foreach (var ev in _parsedEvents)
+                {
+                    <div class="hut-row-item" style="border-left-color: var(--hut-accent);">
+                        <div>
+                            <strong>@ev.Title</strong>
+                            <div class="hut-muted" style="font-size: 0.8rem;">@ev.StartLocal.ToString("ddd d MMM, HH:mm")</div>
+                        </div>
+                    </div>
+                }
+            }
+
+            @if (_mode == "groceries" && _parsedGroceries.Count > 0)
+            {
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    @foreach (var g in _parsedGroceries)
+                    {
+                        <span class="hut-pill">🛒 @g</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private string _mode = "events";
+    private string _rawText = string.Empty;
+    private string? _status;
+    private readonly List<CalendarEvent> _parsedEvents = [];
+    private readonly List<string> _parsedGroceries = [];
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void ParseText()
+    {
+        _parsedEvents.Clear();
+        _parsedGroceries.Clear();
+        _status = null;
+
+        if (string.IsNullOrWhiteSpace(_rawText)) return;
+
+        if (_mode == "groceries")
+        {
+            var items = _rawText
+                .Split(['\n', ',', ';', '•', '-'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(x => x.Length > 1)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            _parsedGroceries.AddRange(items);
+            _status = $"Found {_parsedGroceries.Count} grocery items ready to import.";
+        }
+        else
+        {
+            var lines = _rawText.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var idx = 0;
+            foreach (var line in lines)
+            {
+                var date = DateTime.Today.AddDays(idx + 1);
+                var isoMatch = Regex.Match(line, @"\b(\d{4}-\d{2}-\d{2})\b");
+                if (isoMatch.Success && DateTime.TryParse(isoMatch.Groups[1].Value, out var parsedDate))
+                    date = parsedDate;
+
+                var timeMatch = Regex.Match(line, @"\b(\d{1,2}):(\d{2})\b");
+                var start = timeMatch.Success
+                    ? date.Date.AddHours(int.Parse(timeMatch.Groups[1].Value)).AddMinutes(int.Parse(timeMatch.Groups[2].Value))
+                    : date.Date.AddHours(9);
+
+                var title = Regex.Replace(line, @"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}:\d{2}\b", "").Trim(' ', '-', '–', ':');
+                if (string.IsNullOrWhiteSpace(title)) title = "Imported Event";
+
+                _parsedEvents.Add(new CalendarEvent
+                {
+                    HouseholdId = App.State.Household.Id,
+                    Title = title,
+                    StartLocal = start,
+                    EndLocal = start.AddHours(1)
+                });
+                idx++;
+            }
+            _status = $"Extracted {_parsedEvents.Count} calendar events.";
+        }
+    }
+
+    private async Task CommitImportAsync()
+    {
+        if (_mode == "events")
+        {
+            App.State.Events.AddRange(_parsedEvents);
+            _status = $"Imported {_parsedEvents.Count} events to Calendar!";
+            _parsedEvents.Clear();
+        }
+        else
+        {
+            foreach (var item in _parsedGroceries)
+            {
+                App.State.ListItems.Add(new SharedListItem
+                {
+                    HouseholdId = App.State.Household.Id,
+                    ListType = SharedListType.Grocery,
+                    Category = "Magic Import",
+                    Title = item
+                });
+            }
+            _status = $"Added {_parsedGroceries.Count} items to Grocery List!";
+            _parsedGroceries.Clear();
+        }
+        _rawText = string.Empty;
+        await App.SaveAsync();
+    }
+
+    private void CloseModal()
+    {
+        _status = null;
+        App.SetMagicImport(false);
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

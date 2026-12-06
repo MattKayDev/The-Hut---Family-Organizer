@@ -34,6 +34,7 @@ public class FamilyMember
     public string Avatar { get; set; } = "🙂";
     public string ColorHex { get; set; } = "#D97757";
     public MemberRole Role { get; set; } = MemberRole.Parent;
+    public string? PersonalPin { get; set; }
     public int StarsBalance { get; set; }
     public bool ShowInCalendar { get; set; } = true;
 }
@@ -179,6 +180,78 @@ public class SmartDevice
     public bool IsOnline { get; set; } = true;
 }
 
+public class BinReminder
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid HouseholdId { get; set; }
+    public string Label { get; set; } = "Recycling & General Waste";
+    public string Icon { get; set; } = "♻️";
+    public string ColorHex { get; set; } = "#10B981";
+    public DayOfWeek CollectionDay { get; set; } = DayOfWeek.Wednesday;
+    public bool RemindEveningBefore { get; set; } = true;
+}
+
+public class RoutinePreset
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid HouseholdId { get; set; }
+    public string Title { get; set; } = "Morning School Routine";
+    public string Icon { get; set; } = "🎒";
+    public int TargetMinutes { get; set; } = 20;
+    public List<string> Steps { get; set; } = [];
+}
+
+public class SavedMealFavorite
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid HouseholdId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? IngredientsCsv { get; set; }
+    public string Tag { get; set; } = "Family Favorite";
+}
+
+public class BirthdayEntry
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid HouseholdId { get; set; }
+    public string PersonName { get; set; } = string.Empty;
+    public int Month { get; set; } = 1;
+    public int Day { get; set; } = 1;
+    public int? BirthYear { get; set; }
+    public List<PrivateGiftIdea> PrivateGiftIdeas { get; set; } = [];
+}
+
+public class PrivateGiftIdea
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OwnerMemberId { get; set; }
+    public string Idea { get; set; } = string.Empty;
+    public bool IsPurchased { get; set; }
+}
+
+public class FamilyPing
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid HouseholdId { get; set; }
+    public Guid? SenderMemberId { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public class HutFeatureFlags
+{
+    public bool EnableBinReminders { get; set; } = true;
+    public bool EnableKidsRoutineMode { get; set; } = true;
+    public bool EnableDinnerSpinner { get; set; } = true;
+    public bool EnableNightDimMode { get; set; } = true;
+    public bool EnableAutoSeasonalTheme { get; set; } = false;
+    public bool EnableGuestWifiQr { get; set; } = true;
+    public bool EnableBirthdaysAndGifts { get; set; } = true;
+    public bool EnableQuickPings { get; set; } = true;
+    public bool EnableMorningBriefing { get; set; } = true;
+    public bool EnableMagicImport { get; set; } = true;
+}
+
 public class HutSettings
 {
     public string HouseholdName { get; set; } = "The Hut";
@@ -200,6 +273,12 @@ public class HutSettings
     public string? TapoAccountEmail { get; set; }
     public string? ServerUrl { get; set; }
     public string? ParentPin { get; set; } = "1234";
+    public int NightDimStartHour { get; set; } = 22;
+    public int NightDimEndHour { get; set; } = 6;
+    public string? GuestWifiSsid { get; set; } = "TheHut-Guest";
+    public string? GuestWifiPassword { get; set; } = "WelcomeToTheHut!";
+    public string GuestWifiSecurity { get; set; } = "WPA";
+    public HutFeatureFlags Features { get; set; } = new();
     public bool IsDemoMode { get; set; } = true;
 }
 
@@ -218,4 +297,9 @@ public class HutStateSnapshot
     public List<CorkboardNote> Notes { get; set; } = [];
     public List<PhotoItem> Photos { get; set; } = [];
     public List<SmartDevice> SmartDevices { get; set; } = [];
+    public List<BinReminder> BinReminders { get; set; } = [];
+    public List<RoutinePreset> Routines { get; set; } = [];
+    public List<SavedMealFavorite> MealFavorites { get; set; } = [];
+    public List<BirthdayEntry> Birthdays { get; set; } = [];
+    public List<FamilyPing> Pings { get; set; } = [];
 }

@@ -80,7 +80,28 @@
                     </span>
                 }
 
-                <button class="hut-pill hut-pill-btn" @onclick="App.OpenScreensaver" title="Start Photo Frame Screensaver">
+                @if (App.State.Settings.Features.EnableMorningBriefing)
+                {
+                    <button type="button" class="hut-pill hut-pill-btn" @onclick="App.SpeakMorningBriefingAsync" title="Play Spoken Morning Briefing">
+                        🔊 Briefing
+                    </button>
+                }
+
+                @if (App.State.Settings.Features.EnableGuestWifiQr)
+                {
+                    <button type="button" class="hut-pill hut-pill-btn" @onclick="() => App.SetWifiModal(true)" title="Show Guest Wi-Fi QR Code">
+                        📶 Wi-Fi
+                    </button>
+                }
+
+                @if (App.State.Settings.Features.EnableNightDimMode)
+                {
+                    <button type="button" class="hut-pill hut-pill-btn" @onclick="() => App.ToggleNightDim(true)" title="Switch to Quiet Hours Night Clock">
+                        🌙 Night
+                    </button>
+                }
+
+                <button type="button" class="hut-pill hut-pill-btn" @onclick="App.OpenScreensaver" title="Start Photo Frame Screensaver">
                     🖼️ Frame
                 </button>
             </div>
@@ -131,6 +152,12 @@
 
 <SeasonalEffectsOverlay />
 <ScreensaverOverlay />
+<NightDimOverlay />
+<WifiQrModal />
+<GiftVaultModal />
+<MagicImportModal />
+<RoutineModeOverlay />
+<DoorbellAlertOverlay />
 
 @code {
     private DateTime _now = DateTime.Now;

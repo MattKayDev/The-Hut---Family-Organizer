@@ -20,6 +20,12 @@ public class HutAppState : IAsyncDisposable
     public List<KitchenTimer> Timers { get; } = [];
     public bool IsInitialized { get; private set; }
     public bool IsScreensaverActive { get; private set; }
+    public bool IsNightDimActive { get; private set; }
+    public bool IsWifiModalOpen { get; private set; }
+    public bool IsGiftVaultOpen { get; private set; }
+    public bool IsMagicImportOpen { get; private set; }
+    public RoutinePreset? ActiveRoutine { get; private set; }
+    public SmartDevice? ActiveDoorbellCamera { get; private set; }
     public bool WakeLockActive { get; private set; }
     public bool IsStandaloneMode => _store.IsStandaloneMode;
     public DateTime? LastPollAtLocal { get; private set; }
@@ -42,11 +48,22 @@ public class HutAppState : IAsyncDisposable
         if (IsInitialized) return;
 
         State = await _store.GetSnapshotAsync();
-        if (State.SmartDevices.Count == 0)
+        var demo = TheHut.Shared.Services.DemoDataFactory.CreateDemoSnapshot();
+        var migrated = false;
+        if (State.SmartDevices.Count == 0) { State.SmartDevices = demo.SmartDevices; migrated = true; }
+        if (State.BinReminders.Count == 0) { State.BinReminders = demo.BinReminders; migrated = true; }
+        if (State.Routines.Count == 0) { State.Routines = demo.Routines; migrated = true; }
+        if (State.MealFavorites.Count == 0) { State.MealFavorites = demo.MealFavorites; migrated = true; }
+        if (State.Birthdays.Count == 0) { State.Birthdays = demo.Birthdays; migrated = true; }
+        if (State.Settings.Features is null) { State.Settings.Features = new HutFeatureFlags(); migrated = true; }
+        foreach (var m in State.Members.Where(m => m.Role == MemberRole.Parent && string.IsNullOrWhiteSpace(m.PersonalPin)))
         {
-            State.SmartDevices = TheHut.Shared.Services.DemoDataFactory.CreateDemoSnapshot().SmartDevices;
-            await _store.SaveSnapshotAsync(State);
+            m.PersonalPin = m.Name.Equals("Sarah", StringComparison.OrdinalIgnoreCase) ? "2222" : "1111";
+            migrated = true;
         }
+        if (migrated) await _store.SaveSnapshotAsync(State);
+
+        ApplyAutoSeasonalIfEnabled();
         IsInitialized = true;
 
         await ApplyThemeAndDeviceSettingsAsync();
@@ -120,6 +137,118 @@ public class HutAppState : IAsyncDisposable
     {
         IsScreensaverActive = false;
         NotifyChanged();
+    }
+
+    public void ToggleNightDim(bool? active = null)
+    {
+        IsNightDimActive = active ?? !IsNightDimActive;
+        NotifyChanged();
+    }
+
+    public void SetWifiModal(bool open) { IsWifiModalOpen = open; NotifyChanged(); }
+    public void SetGiftVault(bool open) { IsGiftVaultOpen = open; NotifyChanged(); }
+    public void SetMagicImport(bool open) { IsMagicImportOpen = open; NotifyChanged(); }
+    public void StartRoutine(RoutinePreset? routine) { ActiveRoutine = routine; NotifyChanged(); }
+
+    public async Task TriggerDoorbellAlertAsync(SmartDevice camera)
+    {
+        ActiveDoorbellCamera = camera;
+        try { await _js.InvokeVoidAsync("hutInterop.playChime"); } catch { }
+        NotifyChanged();
+    }
+
+    public void DismissDoorbellAlert()
+    {
+        ActiveDoorbellCamera = null;
+        NotifyChanged();
+    }
+
+    public async Task SendQuickPingAsync(Guid? senderId, string message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+        State.Pings.Insert(0, new FamilyPing
+        {
+            HouseholdId = State.Household.Id,
+            SenderMemberId = senderId,
+            Message = message.Trim()
+        });
+        if (State.Pings.Count > 10) State.Pings.RemoveRange(10, State.Pings.Count - 10);
+        try { await _js.InvokeVoidAsync("hutInterop.playChime"); } catch { }
+        await SaveAsync();
+    }
+
+    public async Task DismissPingAsync(Guid pingId)
+    {
+        State.Pings.RemoveAll(p => p.Id == pingId);
+        await SaveAsync();
+    }
+
+    public async Task SpeakMorningBriefingAsync()
+    {
+        var todayEvents = State.Events
+            .Where(e => e.StartLocal.Date == DateTime.Today)
+            .OrderBy(e => e.StartLocal)
+            .ToList();
+        var todayDate = DateOnly.FromDateTime(DateTime.Today);
+        var dinner = State.Meals.FirstOrDefault(m => m.Date == todayDate && m.Slot == MealSlot.Dinner);
+        var bins = GetActiveBinReminders();
+
+        var greeting = DateTime.Now.Hour < 12 ? "Good morning" : DateTime.Now.Hour < 18 ? "Good afternoon" : "Good evening";
+        var parts = new List<string> { $"{greeting} from {State.Settings.HouseholdName}!" };
+
+        if (Weather is not null)
+            parts.Add($"It is currently {Weather.TemperatureC} degrees and {Weather.Summary} in {State.Settings.WeatherLocationName}.");
+
+        parts.Add(todayEvents.Count == 0
+            ? "Your calendar is clear today."
+            : $"You have {todayEvents.Count} {(todayEvents.Count == 1 ? "event" : "events")} today, starting with {todayEvents[0].Title} at {todayEvents[0].StartLocal:HH:mm}.");
+
+        if (dinner is not null)
+            parts.Add($"Tonight's dinner is {dinner.Title}.");
+
+        if (bins.Count > 0)
+            parts.Add($"Reminder: {string.Join(" and ", bins.Select(b => b.Label))} go out tonight!");
+
+        try { await _js.InvokeAsync<bool>("hutInterop.speakText", string.Join(" ", parts)); } catch { }
+    }
+
+    public List<BinReminder> GetActiveBinReminders()
+    {
+        if (!State.Settings.Features.EnableBinReminders) return [];
+        var todayDow = DateTime.Today.DayOfWeek;
+        var tomorrowDow = DateTime.Today.AddDays(1).DayOfWeek;
+        return State.BinReminders
+            .Where(b => b.CollectionDay == todayDow || (b.RemindEveningBefore && b.CollectionDay == tomorrowDow))
+            .ToList();
+    }
+
+    public void ApplyAutoSeasonalIfEnabled()
+    {
+        if (!State.Settings.Features.EnableAutoSeasonalTheme) return;
+        var now = DateTime.Today;
+        State.Settings.Theme = (now.Month, now.Day) switch
+        {
+            (12, >= 1 and <= 26) => HutThemeMode.Christmas,
+            (10, >= 20) or (11, 1) => HutThemeMode.Halloween,
+            (2, >= 10 and <= 16) => HutThemeMode.Valentines,
+            (3, >= 20) or (4, <= 25) => HutThemeMode.Easter,
+            (6 or 7 or 8, _) => HutThemeMode.Summer,
+            (9 or 10 or 11, _) => HutThemeMode.Autumn,
+            _ => State.Settings.Theme
+        };
+    }
+
+    public static int DaysUntilBirthday(BirthdayEntry b)
+    {
+        var today = DateTime.Today;
+        var safeDay = Math.Min(b.Day, DateTime.DaysInMonth(today.Year, b.Month));
+        var next = new DateTime(today.Year, b.Month, safeDay);
+        if (next < today)
+        {
+            var nextYearDay = Math.Min(b.Day, DateTime.DaysInMonth(today.Year + 1, b.Month));
+            next = new DateTime(today.Year + 1, b.Month, nextYearDay);
+        }
+        return (next - today).Days;
     }
 
     public void AddTimer(string label, int minutes)

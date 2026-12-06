@@ -1210,3 +1210,15 @@ input[type="checkbox"] {
 @media (prefers-reduced-motion: reduce) {
     .hut-seasonal-layer { display: none; }
 }
+
+/* Night Dim OLED Bedside Clock Overlay */
+.hut-night-dim {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: #050404;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 24px;
+}

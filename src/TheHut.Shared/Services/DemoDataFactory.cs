@@ -23,6 +23,7 @@ public static class DemoDataFactory
             Avatar = "🧔",
             ColorHex = "#3B82F6",
             Role = MemberRole.Parent,
+            PersonalPin = "1111",
             StarsBalance = 0
         };
         var mom = new FamilyMember
@@ -33,6 +34,7 @@ public static class DemoDataFactory
             Avatar = "👩",
             ColorHex = "#EC4899",
             Role = MemberRole.Parent,
+            PersonalPin = "2222",
             StarsBalance = 0
         };
         var leo = new FamilyMember
@@ -408,6 +410,93 @@ public static class DemoDataFactory
                     LocalIpAddress = "192.168.1.111",
                     IsOn = true,
                     StreamOrSnapshotUrl = "https://images.unsplash.com/photo-1558036117-15d82a90b9b1?auto=format&fit=crop&w=900&q=80"
+                }
+            ],
+            BinReminders =
+            [
+                new BinReminder
+                {
+                    HouseholdId = household.Id,
+                    Label = "Recycling & Food Waste Bins",
+                    Icon = "♻️",
+                    ColorHex = "#10B981",
+                    CollectionDay = today.AddDays(1).DayOfWeek,
+                    RemindEveningBefore = true
+                },
+                new BinReminder
+                {
+                    HouseholdId = household.Id,
+                    Label = "Garden Waste Bin",
+                    Icon = "🌿",
+                    ColorHex = "#84CC16",
+                    CollectionDay = today.AddDays(3).DayOfWeek,
+                    RemindEveningBefore = true
+                }
+            ],
+            Routines =
+            [
+                new RoutinePreset
+                {
+                    HouseholdId = household.Id,
+                    Title = "Morning School Routine",
+                    Icon = "🎒",
+                    TargetMinutes = 20,
+                    Steps = ["Brush teeth & wash face", "Get dressed", "Eat breakfast", "Pack school bag & water bottle", "Put on shoes & coat"]
+                },
+                new RoutinePreset
+                {
+                    HouseholdId = household.Id,
+                    Title = "Bedtime Wind-Down",
+                    Icon = "🌙",
+                    TargetMinutes = 15,
+                    Steps = ["Tidy up toys", "Put on pyjamas", "Brush teeth", "Pick a bedtime story", "Lights out & cozy"]
+                }
+            ],
+            MealFavorites =
+            [
+                new SavedMealFavorite { HouseholdId = household.Id, Title = "Honey Garlic Salmon & Rice", IngredientsCsv = "Salmon fillets, Jasmine rice, Broccoli, Garlic, Honey, Soy sauce", Tag = "Healthy" },
+                new SavedMealFavorite { HouseholdId = household.Id, Title = "Taco Tuesday", IngredientsCsv = "Tortillas, Minced beef, Cheddar cheese, Avocado, Salsa, Lettuce", Tag = "Quick" },
+                new SavedMealFavorite { HouseholdId = household.Id, Title = "Homemade Pizza Night", IngredientsCsv = "Pizza dough, Mozzarella, Pepperoni, Olives, Tomato sauce", Tag = "Friday Fun" },
+                new SavedMealFavorite { HouseholdId = household.Id, Title = "Creamy Chicken Pesto Pasta", IngredientsCsv = "Pasta, Chicken breast, Green pesto, Cherry tomatoes, Parmesan", Tag = "20 Min" },
+                new SavedMealFavorite { HouseholdId = household.Id, Title = "Teriyaki Stir-Fry Noodles", IngredientsCsv = "Egg noodles, Bell peppers, Pak choi, Teriyaki sauce, Sesame seeds", Tag = "Quick" },
+                new SavedMealFavorite { HouseholdId = household.Id, Title = "Sunday Roast Chicken", IngredientsCsv = "Whole chicken, Potatoes, Carrots, Gravy, Rosemary", Tag = "Comfort" }
+            ],
+            Birthdays =
+            [
+                new BirthdayEntry
+                {
+                    HouseholdId = household.Id,
+                    PersonName = "Maya",
+                    Month = today.AddDays(24).Month,
+                    Day = today.AddDays(24).Day,
+                    BirthYear = today.Year - 8,
+                    PrivateGiftIdeas =
+                    [
+                        new PrivateGiftIdea { OwnerMemberId = dad.Id, Idea = "Lego Botanical Garden set" },
+                        new PrivateGiftIdea { OwnerMemberId = mom.Id, Idea = "Watercolour art kit & sketchbook" }
+                    ]
+                },
+                new BirthdayEntry
+                {
+                    HouseholdId = household.Id,
+                    PersonName = "Sarah",
+                    Month = today.AddDays(42).Month,
+                    Day = today.AddDays(42).Day,
+                    PrivateGiftIdeas =
+                    [
+                        new PrivateGiftIdea { OwnerMemberId = dad.Id, Idea = "Spa day voucher + noise-cancelling headphones (secret!)" }
+                    ]
+                },
+                new BirthdayEntry
+                {
+                    HouseholdId = household.Id,
+                    PersonName = "Matt",
+                    Month = today.AddDays(65).Month,
+                    Day = today.AddDays(65).Day,
+                    PrivateGiftIdeas =
+                    [
+                        new PrivateGiftIdea { OwnerMemberId = mom.Id, Idea = "Raspberry Pi 5 case + specialty coffee beans (secret!)" }
+                    ]
                 }
             ]
         };

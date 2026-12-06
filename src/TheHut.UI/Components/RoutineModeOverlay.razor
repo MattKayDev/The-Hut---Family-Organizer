@@ -1,0 +1,131 @@
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.ActiveRoutine is not null)
+{
+    var routine = App.ActiveRoutine;
+    var total = routine.Steps.Count;
+    var doneCount = _completedIndices.Count;
+    var pct = total == 0 ? 100 : (int)Math.Round(doneCount * 100.0 / total);
+    var allDone = total > 0 && doneCount >= total;
+
+    <div class="hut-modal-backdrop" style="background: rgba(15, 12, 10, 0.78); z-index: 200;">
+        <div class="hut-modal" style="max-width: 640px; padding: 28px;">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title" style="font-size: 1.5rem;">@routine.Icon @routine.Title</h2>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <span class="hut-pill" style="font-size: 1.05rem;">⏱️ @FormatTime(_remainingSeconds)</span>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="CloseRoutine">✕ Exit</button>
+                </div>
+            </div>
+
+            <div class="hut-progress-track" style="height: 14px; margin-bottom: 18px;">
+                <div class="hut-progress-fill" style="width: @pct%; background: var(--hut-sage);"></div>
+            </div>
+
+            @if (allDone)
+            {
+                <div style="text-align: center; padding: 32px 16px;">
+                    <div style="font-size: 4rem;">🎉🏆✨</div>
+                    <h2 style="margin: 10px 0 6px;">Awesome Job! All Ready!</h2>
+                    <p class="hut-muted">Finished with @FormatTime(_remainingSeconds) to spare.</p>
+                    <button type="button" class="hut-btn hut-btn-primary" style="margin-top: 12px;" @onclick="CloseRoutine">Back to The Hut</button>
+                </div>
+            }
+            else
+            {
+                @for (int i = 0; i < routine.Steps.Count; i++)
+                {
+                    var idx = i;
+                    if (_completedIndices.Contains(idx) && !_slidingIndices.Contains(idx)) continue;
+                    var isSliding = _slidingIndices.Contains(idx);
+                    var stepText = routine.Steps[idx];
+
+                    <div @key="idx"
+                         class="hut-row-item @(isSliding ? "hut-sliding-out" : "")"
+                         style="padding: 16px 18px; border-left-color: var(--hut-accent); cursor: pointer;"
+                         @onclick="() => CompleteStepAsync(idx)">
+                        <button type="button"
+                                class="hut-check-circle @(isSliding ? "done" : "")"
+                                style="width: 40px; height: 40px; font-size: 1.2rem;">
+                            @(isSliding ? "✓" : "")
+                        </button>
+                        <div style="font-size: 1.15rem; font-weight: 800;">@stepText</div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private Guid? _lastRoutineId;
+    private int _remainingSeconds;
+    private readonly HashSet<int> _completedIndices = [];
+    private readonly HashSet<int> _slidingIndices = [];
+    private PeriodicTimer? _timer;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnInitialized()
+    {
+        App.Changed += OnChanged;
+        _cts = new CancellationTokenSource();
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        _ = TickAsync(_cts.Token);
+    }
+
+    private async Task TickAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (await _timer!.WaitForNextTickAsync(ct))
+            {
+                if (App.ActiveRoutine is not null && _remainingSeconds > 0 && _completedIndices.Count < App.ActiveRoutine.Steps.Count)
+                {
+                    _remainingSeconds--;
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void OnChanged()
+    {
+        if (App.ActiveRoutine?.Id != _lastRoutineId)
+        {
+            _lastRoutineId = App.ActiveRoutine?.Id;
+            _completedIndices.Clear();
+            _slidingIndices.Clear();
+            _remainingSeconds = (App.ActiveRoutine?.TargetMinutes ?? 15) * 60;
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CompleteStepAsync(int idx)
+    {
+        if (_slidingIndices.Contains(idx) || _completedIndices.Contains(idx)) return;
+        _slidingIndices.Add(idx);
+        StateHasChanged();
+        await Task.Delay(370);
+        _slidingIndices.Remove(idx);
+        _completedIndices.Add(idx);
+        StateHasChanged();
+    }
+
+    private void CloseRoutine() => App.StartRoutine(null);
+
+    private static string FormatTime(int sec)
+    {
+        var ts = TimeSpan.FromSeconds(Math.Max(0, sec));
+        return $"{(int)ts.TotalMinutes:D2}:{ts.Seconds:D2}";
+    }
+
+    public void Dispose()
+    {
+        App.Changed -= OnChanged;
+        _cts?.Cancel();
+        _timer?.Dispose();
+        _cts?.Dispose();
+    }
+}
