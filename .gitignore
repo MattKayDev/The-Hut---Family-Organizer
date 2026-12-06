@@ -1,0 +1,38 @@
+# Project-specific ignored folder (plans, scratchpad, local notes)
+ignored/
+
+# Local family configuration & secrets
+*.local.json
+.env
+.env.*
+appsettings.Development.json
+appsettings.Local.json
+var/
+data/*.db
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+
+# .NET / C# / Blazor
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+wwwroot/service-worker-assets.js
+
+# OS files
+.DS_Store
+Thumbs.db
