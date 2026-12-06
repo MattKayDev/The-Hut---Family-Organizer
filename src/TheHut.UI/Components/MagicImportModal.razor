@@ -1,18 +1,35 @@
+@using System.Net.Http.Json
+@using System.Text.Json
 @using System.Text.RegularExpressions
 @implements IDisposable
 @inject HutAppState App
+@inject HttpClient Http
 
 @if (App.IsMagicImportOpen)
 {
+    var provider = App.State.Settings.MagicImportProvider;
+    var hasGeminiKey = !string.IsNullOrWhiteSpace(App.State.Settings.GeminiApiKey);
+
     <div class="hut-modal-backdrop" @onclick="CloseModal">
-        <div class="hut-modal" style="max-width: 600px;" @onclick:stopPropagation="true">
+        <div class="hut-modal" style="max-width: 620px;" @onclick:stopPropagation="true">
             <div class="hut-card-header">
                 <h2 class="hut-card-title">✨ Magic Import</h2>
-                <button type="button" class="hut-btn hut-btn-sm" @onclick="CloseModal">✕ Close</button>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span class="hut-badge">
+                        @(provider switch
+                        {
+                            MagicImportProvider.Gemini when hasGeminiKey => $"✨ Gemini ({App.State.Settings.GeminiModel})",
+                            MagicImportProvider.Gemini => "⚡ Offline Fallback (add Gemini key in Settings)",
+                            MagicImportProvider.LocalOllama => $"🦙 Local Ollama ({App.State.Settings.LocalLlmModel})",
+                            _ => "⚡ Built-In Offline Parser"
+                        })
+                    </span>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="CloseModal">✕ Close</button>
+                </div>
             </div>
 
             <p class="hut-muted" style="margin-top: 0;">
-                Paste text from a school email, sports schedule, or shopping message — The Hut will extract calendar events or grocery items automatically (works 100% locally!).
+                Paste text from a school email, sports schedule, or shopping message — or upload a photo of a flyer when using <strong>Gemini</strong>.
             </p>
 
             <div class="hut-tabs" style="margin-bottom: 12px;">
@@ -21,20 +38,38 @@
             </div>
 
             <div class="hut-field">
-                <textarea class="hut-textarea" style="min-height: 120px;" @bind="_rawText"
+                <textarea class="hut-textarea" style="min-height: 110px;" @bind="_rawText"
                           placeholder="@(_mode == "events"
                               ? "e.g.\nSports Day - Friday 14:00 at Oakwood Field\nScience Fair - 2026-12-18 10:00"
                               : "e.g. Milk, Eggs, Bread, Apples, Chicken breast, Pasta")"></textarea>
             </div>
 
+            @if (provider == MagicImportProvider.Gemini)
+            {
+                <div class="hut-field" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <label class="hut-btn hut-btn-sm" style="margin: 0; cursor: pointer;">
+                        📷 Attach Flyer / List Photo (Gemini Vision)
+                        <InputFile OnChange="HandleImageAttachAsync" accept="image/*" style="display: none;" />
+                    </label>
+                    @if (!string.IsNullOrWhiteSpace(_attachedImageName))
+                    {
+                        <span class="hut-badge">🖼️ @_attachedImageName</span>
+                        <button type="button" class="hut-btn hut-btn-sm" @onclick="ClearImage">✕</button>
+                    }
+                </div>
+            }
+
             <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
-                <button type="button" class="hut-btn hut-btn-primary" @onclick="ParseText">✨ Extract Preview</button>
+                <button type="button" class="hut-btn hut-btn-primary" disabled="@_isExtracting" @onclick="ParseTextAsync">
+                    @(_isExtracting ? "✨ Extracting..." : "✨ Extract Preview")
+                </button>
                 @if (_parsedEvents.Count > 0 || _parsedGroceries.Count > 0)
                 {
                     <button type="button" class="hut-btn hut-btn-sage" @onclick="CommitImportAsync">
                         ✓ Import @(_mode == "events" ? $"{_parsedEvents.Count} Events" : $"{_parsedGroceries.Count} Items")
                     </button>
                 }
+                <a class="hut-btn hut-btn-sm" href="settings" @onclick="CloseModal" style="text-decoration: none; margin-left: auto;">⚙️ AI Settings</a>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(_status))
@@ -49,7 +84,10 @@
                     <div class="hut-row-item" style="border-left-color: var(--hut-accent);">
                         <div>
                             <strong>@ev.Title</strong>
-                            <div class="hut-muted" style="font-size: 0.8rem;">@ev.StartLocal.ToString("ddd d MMM, HH:mm")</div>
+                            <div class="hut-muted" style="font-size: 0.8rem;">
+                                @ev.StartLocal.ToString("ddd d MMM, HH:mm")
+                                @(!string.IsNullOrWhiteSpace(ev.Location) ? $" · 📍 {ev.Location}" : "")
+                            </div>
                         </div>
                     </div>
                 }
@@ -72,19 +110,169 @@
     private string _mode = "events";
     private string _rawText = string.Empty;
     private string? _status;
+    private bool _isExtracting;
+    private string? _attachedImageBase64;
+    private string? _attachedImageName;
     private readonly List<CalendarEvent> _parsedEvents = [];
     private readonly List<string> _parsedGroceries = [];
 
     protected override void OnInitialized() => App.Changed += OnChanged;
 
-    private void ParseText()
+    private async Task HandleImageAttachAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var resized = await e.File.RequestImageFileAsync("image/jpeg", 1280, 1280);
+            using var ms = new MemoryStream();
+            await resized.OpenReadStream(maxAllowedSize: 4 * 1024 * 1024).CopyToAsync(ms);
+            _attachedImageBase64 = Convert.ToBase64String(ms.ToArray());
+            _attachedImageName = e.File.Name;
+            _status = "Photo attached — tap Extract Preview to scan with Gemini!";
+        }
+        catch (Exception ex)
+        {
+            _status = $"Could not attach photo: {ex.Message}";
+        }
+    }
+
+    private void ClearImage()
+    {
+        _attachedImageBase64 = null;
+        _attachedImageName = null;
+    }
+
+    private async Task ParseTextAsync()
     {
         _parsedEvents.Clear();
         _parsedGroceries.Clear();
         _status = null;
 
-        if (string.IsNullOrWhiteSpace(_rawText)) return;
+        if (string.IsNullOrWhiteSpace(_rawText) && string.IsNullOrWhiteSpace(_attachedImageBase64))
+            return;
 
+        _isExtracting = true;
+        StateHasChanged();
+
+        try
+        {
+            var settings = App.State.Settings;
+            if (settings.MagicImportProvider == MagicImportProvider.Gemini && !string.IsNullOrWhiteSpace(settings.GeminiApiKey))
+            {
+                await ExtractWithGeminiAsync(settings.GeminiApiKey, settings.GeminiModel);
+            }
+            else if (settings.MagicImportProvider == MagicImportProvider.LocalOllama && !string.IsNullOrWhiteSpace(settings.LocalLlmUrl))
+            {
+                await ExtractWithOllamaAsync(settings.LocalLlmUrl, settings.LocalLlmModel);
+            }
+            else
+            {
+                ParseOfflineFallback();
+            }
+        }
+        catch (Exception ex)
+        {
+            ParseOfflineFallback();
+            _status = $"AI call failed ({ex.Message}) — used built-in offline parser instead.";
+        }
+        finally
+        {
+            _isExtracting = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ExtractWithGeminiAsync(string apiKey, string model)
+    {
+        var prompt = BuildExtractionPrompt();
+        var parts = new List<object> { new { text = prompt } };
+        if (!string.IsNullOrWhiteSpace(_attachedImageBase64))
+        {
+            parts.Add(new { inline_data = new { mime_type = "image/jpeg", data = _attachedImageBase64 } });
+        }
+
+        var url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+        var payload = new
+        {
+            contents = new[] { new { parts } },
+            generationConfig = new { responseMimeType = "application/json" }
+        };
+
+        using var resp = await Http.PostAsJsonAsync(url, payload);
+        resp.EnsureSuccessStatusCode();
+
+        using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync());
+        var text = doc.RootElement
+            .GetProperty("candidates")[0]
+            .GetProperty("content")
+            .GetProperty("parts")[0]
+            .GetProperty("text")
+            .GetString() ?? "{}";
+
+        ParseStructuredJson(text, "Gemini");
+    }
+
+    private async Task ExtractWithOllamaAsync(string baseUrl, string model)
+    {
+        var url = $"{baseUrl.TrimEnd('/')}/api/generate";
+        var payload = new
+        {
+            model,
+            prompt = BuildExtractionPrompt(),
+            format = "json",
+            stream = false
+        };
+
+        using var resp = await Http.PostAsJsonAsync(url, payload);
+        resp.EnsureSuccessStatusCode();
+
+        using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync());
+        var text = doc.RootElement.GetProperty("response").GetString() ?? "{}";
+        ParseStructuredJson(text, "Local Ollama");
+    }
+
+    private string BuildExtractionPrompt()
+    {
+        var today = DateTime.Today.ToString("yyyy-MM-dd");
+        return _mode == "events"
+            ? $"Today is {today}. Extract all calendar events from the following text/image. Return strictly valid JSON with schema: {{\"events\":[{{\"title\":\"string\",\"startIso\":\"yyyy-MM-ddTHH:mm\",\"location\":\"string or null\"}}]}}.\n\nInput:\n{_rawText}"
+            : $"Extract all grocery/shopping items from the following text/image. Return strictly valid JSON with schema: {{\"items\":[\"string\"]}}.\n\nInput:\n{_rawText}";
+    }
+
+    private void ParseStructuredJson(string jsonText, string sourceLabel)
+    {
+        using var doc = JsonDocument.Parse(jsonText);
+        if (_mode == "groceries" && doc.RootElement.TryGetProperty("items", out var items))
+        {
+            foreach (var item in items.EnumerateArray())
+            {
+                var s = item.GetString()?.Trim();
+                if (!string.IsNullOrWhiteSpace(s)) _parsedGroceries.Add(s);
+            }
+            _status = $"✨ {sourceLabel} extracted {_parsedGroceries.Count} grocery items.";
+        }
+        else if (_mode == "events" && doc.RootElement.TryGetProperty("events", out var events))
+        {
+            foreach (var ev in events.EnumerateArray())
+            {
+                var title = ev.TryGetProperty("title", out var t) ? t.GetString() ?? "Imported Event" : "Imported Event";
+                var startStr = ev.TryGetProperty("startIso", out var s) ? s.GetString() : null;
+                var loc = ev.TryGetProperty("location", out var l) ? l.GetString() : null;
+                var start = DateTime.TryParse(startStr, out var dt) ? dt : DateTime.Today.AddDays(1).AddHours(9);
+                _parsedEvents.Add(new CalendarEvent
+                {
+                    HouseholdId = App.State.Household.Id,
+                    Title = title,
+                    Location = loc,
+                    StartLocal = start,
+                    EndLocal = start.AddHours(1)
+                });
+            }
+            _status = $"✨ {sourceLabel} extracted {_parsedEvents.Count} calendar events.";
+        }
+    }
+
+    private void ParseOfflineFallback()
+    {
         if (_mode == "groceries")
         {
             var items = _rawText
@@ -150,12 +338,14 @@
             _parsedGroceries.Clear();
         }
         _rawText = string.Empty;
+        ClearImage();
         await App.SaveAsync();
     }
 
     private void CloseModal()
     {
         _status = null;
+        ClearImage();
         App.SetMagicImport(false);
     }
 

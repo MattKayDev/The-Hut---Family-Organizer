@@ -17,6 +17,7 @@ public enum HutThemeMode
 
 public enum SmartDeviceType { LightBulb, LightSwitch, SmartPlug, Camera, Thermostat }
 public enum SmartDeviceProvider { Demo, TapoDirect, HomeAssistant }
+public enum MagicImportProvider { BuiltInOffline, Gemini, LocalOllama }
 
 public class Household
 {
@@ -278,6 +279,11 @@ public class HutSettings
     public string? GuestWifiSsid { get; set; } = "TheHut-Guest";
     public string? GuestWifiPassword { get; set; } = "WelcomeToTheHut!";
     public string GuestWifiSecurity { get; set; } = "WPA";
+    public MagicImportProvider MagicImportProvider { get; set; } = MagicImportProvider.Gemini;
+    public string? GeminiApiKey { get; set; }
+    public string GeminiModel { get; set; } = "gemini-2.5-flash";
+    public string? LocalLlmUrl { get; set; } = "http://localhost:11434";
+    public string LocalLlmModel { get; set; } = "llama3.2";
     public HutFeatureFlags Features { get; set; } = new();
     public bool IsDemoMode { get; set; } = true;
 }

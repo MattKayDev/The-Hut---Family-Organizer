@@ -301,6 +301,43 @@
                     Tip: You can link Tapo devices into Home Assistant today, or connect them directly over your local LAN once <strong>TheHut.Server</strong> is deployed on CasaOS.
                 </p>
 
+                <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">✨ Magic Import AI Provider (Gemini or Optional Local LLM)</h3>
+                <div class="hut-field">
+                    <label>AI Provider</label>
+                    <select class="hut-select" @bind="App.State.Settings.MagicImportProvider">
+                        <option value="@MagicImportProvider.Gemini">✨ Google Gemini (Recommended — supports text &amp; flyer photos)</option>
+                        <option value="@MagicImportProvider.LocalOllama">🦙 Local LLM / Ollama (Optional self-hosted)</option>
+                        <option value="@MagicImportProvider.BuiltInOffline">⚡ Built-In Offline Parser (No API key)</option>
+                    </select>
+                </div>
+
+                @if (App.State.Settings.MagicImportProvider == MagicImportProvider.Gemini)
+                {
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+                        <div class="hut-field">
+                            <label>Gemini API Key</label>
+                            <input class="hut-input" type="password" @bind="App.State.Settings.GeminiApiKey" placeholder="AIza..." />
+                        </div>
+                        <div class="hut-field">
+                            <label>Gemini Model</label>
+                            <input class="hut-input" @bind="App.State.Settings.GeminiModel" placeholder="gemini-2.5-flash" />
+                        </div>
+                    </div>
+                }
+                else if (App.State.Settings.MagicImportProvider == MagicImportProvider.LocalOllama)
+                {
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
+                        <div class="hut-field">
+                            <label>Ollama Server URL</label>
+                            <input class="hut-input" @bind="App.State.Settings.LocalLlmUrl" placeholder="http://192.168.1.50:11434" />
+                        </div>
+                        <div class="hut-field">
+                            <label>Ollama Model</label>
+                            <input class="hut-input" @bind="App.State.Settings.LocalLlmModel" placeholder="llama3.2" />
+                        </div>
+                    </div>
+                }
+
                 <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">📸 Immich Photo Album</h3>
                 <div class="hut-field">
                     <label>Immich Server URL</label>
