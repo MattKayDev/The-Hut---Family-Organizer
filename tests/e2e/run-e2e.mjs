@@ -355,8 +355,10 @@ try {
     await page.getByRole('button', { name: /Integrations/ }).click();
     await page.waitForSelector('text=Immich Photo Album');
 
-    await page.getByRole('button', { name: /Backup & Server/ }).click();
+    await page.getByRole('button', { name: /Updates & Backup/ }).click();
     await page.waitForSelector('text=Export JSON Backup');
+    await page.getByRole('button', { name: '🔄 Check for Updates' }).click();
+    await page.waitForSelector('text=latest version');
   });
 
   await test('Responsive layout: Mobile (390x844) shows bottom nav & zero horizontal overflow across all 7 pages', async () => {

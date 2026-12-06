@@ -188,6 +188,40 @@ window.hutInterop = (() => {
             } catch {
                 return false;
             }
+        },
+        checkForAppUpdate: async () => {
+            if (!('serviceWorker' in navigator)) return 'unsupported';
+            try {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                if (!regs || regs.length === 0) return 'no-sw';
+                let foundUpdate = false;
+                for (const reg of regs) {
+                    await reg.update();
+                    if (reg.waiting || reg.installing) {
+                        foundUpdate = true;
+                    }
+                }
+                if (foundUpdate) {
+                    setTimeout(() => window.location.reload(), 600);
+                    return 'updating';
+                }
+                return 'up-to-date';
+            } catch {
+                return 'error';
+            }
+        },
+        forceRefreshApp: async () => {
+            try {
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
+            } catch { }
+            window.location.reload();
         }
     };
 })();

@@ -1,6 +1,7 @@
 @page "/settings"
 @implements IDisposable
 @inject HutAppState App
+@inject IJSRuntime JS
 
 <div class="hut-card-header" style="margin-bottom: 14px;">
     <h1 class="hut-card-title" style="font-size: 1.45rem;">⚙️ Settings</h1>
@@ -37,7 +38,7 @@
             🔌 Integrations
         </button>
         <button type="button" class="hut-settings-nav-btn @(_section == "backup" ? "active" : "")" @onclick='() => _section = "backup"'>
-            💾 Backup &amp; Server
+            💾 Updates &amp; Backup
         </button>
     </nav>
 
@@ -381,20 +382,33 @@
         }
         else if (_section == "backup")
         {
-            <section class="hut-card">
-                <h2 class="hut-card-title" style="margin-bottom: 12px;">💾 Backup, Restore &amp; CasaOS Migration</h2>
-                <p class="hut-muted" style="margin-top: 0;">
-                    Export your entire local household snapshot as JSON so you can migrate straight into your CasaOS server in 1 click when ready.
-                </p>
-                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                    <button type="button" class="hut-btn hut-btn-sage" @onclick="App.ExportBackupAsync">⬇ Export JSON Backup</button>
-                    <label class="hut-btn" style="cursor: pointer;">
-                        ⬆ Import Backup
-                        <InputFile OnChange="HandleImportAsync" accept=".json" style="display: none;" />
-                    </label>
-                    <button type="button" class="hut-btn" style="color: var(--hut-danger);" @onclick="ResetDemoAsync">↻ Reset Demo Data</button>
-                </div>
-            </section>
+            <div style="display: flex; flex-direction: column; gap: 18px;">
+                <section class="hut-card">
+                    <h2 class="hut-card-title" style="margin-bottom: 10px;">🔄 App Updates (No Clearing Cookies Needed)</h2>
+                    <p class="hut-muted" style="margin-top: 0;">
+                        Check for the latest version of The Hut or refresh the offline app cache without losing any of your family data, chores, events, or settings.
+                    </p>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                        <button type="button" class="hut-btn hut-btn-primary" @onclick="CheckForUpdatesAsync">🔄 Check for Updates</button>
+                        <button type="button" class="hut-btn" @onclick="ForceRefreshAppAsync">⚡ Pull Latest Version (Keeps Data)</button>
+                    </div>
+                </section>
+
+                <section class="hut-card">
+                    <h2 class="hut-card-title" style="margin-bottom: 12px;">💾 Backup, Restore &amp; CasaOS Migration</h2>
+                    <p class="hut-muted" style="margin-top: 0;">
+                        Export your entire local household snapshot as JSON so you can migrate straight into your CasaOS server in 1 click when ready.
+                    </p>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                        <button type="button" class="hut-btn hut-btn-sage" @onclick="App.ExportBackupAsync">⬇ Export JSON Backup</button>
+                        <label class="hut-btn" style="cursor: pointer;">
+                            ⬆ Import Backup
+                            <InputFile OnChange="HandleImportAsync" accept=".json" style="display: none;" />
+                        </label>
+                        <button type="button" class="hut-btn" style="color: var(--hut-danger);" @onclick="ResetDemoAsync">↻ Reset Demo Data</button>
+                    </div>
+                </section>
+            </div>
         }
     </div>
 </div>
@@ -532,6 +546,24 @@
         {
             _statusMsg = $"Import failed: {ex.Message}";
         }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        var result = await JS.InvokeAsync<string>("hutInterop.checkForAppUpdate");
+        _statusMsg = result switch
+        {
+            "updating" => "✨ New version found! Reloading The Hut now...",
+            "up-to-date" => "✓ You are already running the latest version of The Hut!",
+            "no-sw" => "Running in live dev mode — always up to date.",
+            _ => "Update check complete. Use 'Pull Latest Version' if you want to force a fresh reload."
+        };
+    }
+
+    private async Task ForceRefreshAppAsync()
+    {
+        _statusMsg = "Clearing offline app cache (keeping all family data) and reloading...";
+        await JS.InvokeVoidAsync("hutInterop.forceRefreshApp");
     }
 
     private async Task ResetDemoAsync()
