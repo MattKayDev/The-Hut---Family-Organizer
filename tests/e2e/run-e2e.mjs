@@ -158,11 +158,11 @@ try {
     await page.waitForSelector('.hut-screensaver', { state: 'detached' });
   });
 
-  await test('Settings: All 6 sub-menus & all 8 color themes work', async () => {
+  await test('Settings: All 6 sub-menus, 8 classic themes & 6 seasonal themes with animated effects work', async () => {
     await page.locator('.hut-rail a[href="settings"]').click();
     await page.waitForSelector('nav[aria-label="Settings sections"]');
 
-    const expectedThemes = [
+    const classicThemes = [
       ['Warm Hut', 'warm'],
       ['Nordic Light', 'light'],
       ['Cozy Dark', 'dark'],
@@ -173,11 +173,37 @@ try {
       ['Golden Sunset', 'sunset']
     ];
 
-    for (const [label, attr] of expectedThemes) {
+    for (const [label, attr] of classicThemes) {
       await page.locator('.hut-theme-card', { hasText: label }).click();
       const applied = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
       assert.equal(applied, attr, `Theme ${label} did not apply data-theme="${attr}"`);
     }
+
+    const seasonalThemes = [
+      ['Christmas', 'christmas'],
+      ['Halloween', 'halloween'],
+      ['Easter', 'easter'],
+      ["Valentine's", 'valentines'],
+      ['Summer', 'summer'],
+      ['Autumn', 'autumn']
+    ];
+
+    for (const [label, attr] of seasonalThemes) {
+      await page.locator('.hut-theme-card', { hasText: label }).click();
+      const applied = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+      assert.equal(applied, attr, `Seasonal theme ${label} did not apply data-theme="${attr}"`);
+      const layer = page.locator(`.hut-seasonal-layer[data-seasonal="${attr}"]`);
+      assert.equal(await layer.count(), 1, `Seasonal overlay missing for ${label}`);
+      const particleCount = await layer.locator('.hut-seasonal-particle').count();
+      assert.ok(particleCount >= 8, `Expected animated particles for ${label}, got ${particleCount}`);
+    }
+
+    // Verify Christmas fairy lights render
+    await page.locator('.hut-theme-card', { hasText: 'Christmas' }).click();
+    assert.equal(await page.locator('.hut-christmas-lights .hut-bulb').count(), 18, 'Christmas fairy lights missing');
+
+    // Switch back to Warm Hut before continuing
+    await page.locator('.hut-theme-card', { hasText: 'Warm Hut' }).click();
 
     // Visit every Settings sub-menu
     await page.getByRole('button', { name: /Display & Kiosk/ }).click();

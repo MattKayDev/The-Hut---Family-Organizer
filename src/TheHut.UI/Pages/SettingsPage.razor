@@ -51,9 +51,9 @@
                 </div>
 
                 <div class="hut-field" style="margin-top: 18px;">
-                    <label>Color Theme (@App.State.Settings.Theme)</label>
+                    <label>Classic Themes</label>
                     <div class="hut-theme-grid">
-                        @foreach (var theme in _themes)
+                        @foreach (var theme in _classicThemes)
                         {
                             var active = App.State.Settings.Theme == theme.Mode;
                             <button type="button"
@@ -71,7 +71,32 @@
                     </div>
                 </div>
 
-                <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hut-border);">
+                <div class="hut-field" style="margin-top: 22px;">
+                    <label>✨ Seasonal Themes (With Animated Effects)</label>
+                    <div class="hut-theme-grid">
+                        @foreach (var theme in _seasonalThemes)
+                        {
+                            var active = App.State.Settings.Theme == theme.Mode;
+                            <button type="button"
+                                    class="hut-theme-card @(active ? "active" : "")"
+                                    @onclick="() => SetThemeAsync(theme.Mode)">
+                                <div class="hut-theme-swatches">
+                                    <span class="hut-theme-dot" style="background: @theme.Bg;"></span>
+                                    <span class="hut-theme-dot" style="background: @theme.Accent;"></span>
+                                    <span class="hut-theme-dot" style="background: @theme.Sage;"></span>
+                                </div>
+                                <div style="font-weight: 800; font-size: 0.92rem;">@theme.Label</div>
+                                <div class="hut-muted" style="font-size: 0.76rem;">@theme.Tagline</div>
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hut-border); display: flex; flex-direction: column; gap: 12px;">
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@App.State.Settings.EnableSeasonalEffects" @onchange="OnSeasonalEffectsToggleAsync" />
+                        ✨ Animated Seasonal Effects (falling snow, hearts, bats, leaves, fairy lights)
+                    </label>
                     <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
                         <input type="checkbox" checked="@App.State.Settings.VacationModeEnabled" @onchange="OnVacationToggleAsync" />
                         ✈️ Vacation Mode (pauses recurring chore schedules guilt-free)
@@ -229,7 +254,7 @@
 @code {
     private record ThemeOption(HutThemeMode Mode, string Label, string Tagline, string Bg, string Accent, string Sage);
 
-    private static readonly ThemeOption[] _themes =
+    private static readonly ThemeOption[] _classicThemes =
     [
         new(HutThemeMode.Warm, "Warm Hut", "Terracotta & cream", "#FAF6F0", "#D97757", "#5B8E7D"),
         new(HutThemeMode.Light, "Nordic Light", "Crisp white & blue", "#F4F6F9", "#2563EB", "#10B981"),
@@ -239,6 +264,16 @@
         new(HutThemeMode.Lavender, "Calm Lavender", "Soft plum & lilac", "#F6F3FA", "#7C5CBF", "#5AA38B"),
         new(HutThemeMode.Midnight, "OLED Midnight", "Deep navy for night", "#0B1020", "#6366F1", "#34D399"),
         new(HutThemeMode.Sunset, "Golden Sunset", "Peach, coral & amber", "#FFF5EE", "#E85D4A", "#F2A541")
+    ];
+
+    private static readonly ThemeOption[] _seasonalThemes =
+    [
+        new(HutThemeMode.Christmas, "🎄 Christmas", "Snow, Santa & fairy lights", "#10231B", "#D63A3A", "#3FA36C"),
+        new(HutThemeMode.Halloween, "🎃 Halloween", "Bats, ghosts & pumpkins", "#161021", "#F97316", "#84CC16"),
+        new(HutThemeMode.Easter, "🐣 Easter", "Bunnies, eggs & blossoms", "#F9FBF2", "#EC7FA9", "#67B99A"),
+        new(HutThemeMode.Valentines, "💘 Valentine's", "Floating love hearts", "#FFF2F5", "#E11D48", "#EC4899"),
+        new(HutThemeMode.Summer, "☀️ Summer", "Sun, palms & beach vibes", "#F0FAFF", "#F59E0B", "#06B6D4"),
+        new(HutThemeMode.Autumn, "🍂 Autumn", "Falling maple leaves", "#FBF4EB", "#C85A17", "#6E8B3D")
     ];
 
     private string _section = "appearance";
@@ -262,6 +297,13 @@
         App.State.Settings.Theme = theme;
         await App.SaveAsync();
         _statusMsg = $"Theme switched to {theme}.";
+    }
+
+    private async Task OnSeasonalEffectsToggleAsync(ChangeEventArgs e)
+    {
+        App.State.Settings.EnableSeasonalEffects = e.Value is true;
+        await App.SaveAsync();
+        _statusMsg = App.State.Settings.EnableSeasonalEffects ? "Seasonal animations enabled." : "Seasonal animations disabled.";
     }
 
     private async Task OnVacationToggleAsync(ChangeEventArgs e)

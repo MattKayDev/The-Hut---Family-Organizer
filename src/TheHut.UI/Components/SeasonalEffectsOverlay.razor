@@ -1,0 +1,84 @@
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.State.Settings.EnableSeasonalEffects && IsSeasonalTheme(App.State.Settings.Theme))
+{
+    var theme = App.State.Settings.Theme;
+    var particles = GetParticles(theme);
+    var animClass = theme switch
+    {
+        HutThemeMode.Valentines or HutThemeMode.Easter => "hut-seasonal-rise",
+        HutThemeMode.Halloween => "hut-seasonal-drift",
+        _ => "hut-seasonal-fall"
+    };
+
+    <div class="hut-seasonal-layer" data-seasonal="@theme.ToString().ToLowerInvariant()" aria-hidden="true">
+        @if (theme == HutThemeMode.Christmas)
+        {
+            <div class="hut-christmas-lights">
+                @for (int b = 0; b < 18; b++)
+                {
+                    var bulbColor = _bulbColors[b % _bulbColors.Length];
+                    <span class="hut-bulb" style="background: @bulbColor; color: @bulbColor; animation-delay: @((b % 4) * 0.4)s;"></span>
+                }
+            </div>
+        }
+
+        @for (int i = 0; i < particles.Length; i++)
+        {
+            var p = particles[i];
+            var leftPct = ((i * 37 + 7) % 92) + 3;
+            var topPct = ((i * 29 + 11) % 65) + 5;
+            var duration = 10 + (i % 6) * 2.5;
+            var delay = (i % 7) * -2.1;
+            var sizeRem = 1.05 + (i % 4) * 0.3;
+
+            var posStyle = animClass == "hut-seasonal-drift"
+                ? $"left: 0; top: {topPct}%; font-size: {sizeRem:0.##}rem; animation-duration: {duration:0.#}s; animation-delay: {delay:0.#}s;"
+                : $"left: {leftPct}%; font-size: {sizeRem:0.##}rem; animation-duration: {duration:0.#}s; animation-delay: {delay:0.#}s;";
+
+            <span class="hut-seasonal-particle @animClass" style="@posStyle">@p</span>
+        }
+
+        <div class="hut-seasonal-corner-badge">@GetCornerMascot(theme)</div>
+    </div>
+}
+
+@code {
+    private static readonly string[] _bulbColors = ["#EF4444", "#FBBF24", "#22C55E", "#38BDF8", "#F472B6"];
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private static bool IsSeasonalTheme(HutThemeMode mode) => mode is
+        HutThemeMode.Christmas or
+        HutThemeMode.Halloween or
+        HutThemeMode.Easter or
+        HutThemeMode.Valentines or
+        HutThemeMode.Summer or
+        HutThemeMode.Autumn;
+
+    private static string[] GetParticles(HutThemeMode mode) => mode switch
+    {
+        HutThemeMode.Christmas => ["❄️", "❅", "❆", "❄️", "✨", "❄️", "🎄", "❅", "❄️", "🎅", "❆", "❄️", "⛄", "❄️"],
+        HutThemeMode.Halloween => ["🦇", "👻", "🎃", "🕷️", "🦇", "👻", "🍬", "🎃", "🦇", "🌙"],
+        HutThemeMode.Easter => ["🥚", "🐰", "🌷", "🐣", "🌸", "🥚", "🦋", "🌼", "🐰", "🌷", "🐣", "🥚"],
+        HutThemeMode.Valentines => ["💖", "💕", "💘", "❤️", "✨", "💗", "💝", "💕", "💖", "🌹", "❤️", "💘"],
+        HutThemeMode.Summer => ["☀️", "🌴", "🍉", "🌊", "🕶️", "✨", "🐚", "☀️", "🌺", "🍦"],
+        HutThemeMode.Autumn => ["🍁", "🍂", "🍁", "🌰", "🍂", "🍁", "🎃", "🍂", "🍁", "🌾", "🍂", "🍁"],
+        _ => []
+    };
+
+    private static string GetCornerMascot(HutThemeMode mode) => mode switch
+    {
+        HutThemeMode.Christmas => "🎅🎄",
+        HutThemeMode.Halloween => "🎃👻",
+        HutThemeMode.Easter => "🐰🥚",
+        HutThemeMode.Valentines => "💘💖",
+        HutThemeMode.Summer => "☀️🌴",
+        HutThemeMode.Autumn => "🍁🦊",
+        _ => ""
+    };
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

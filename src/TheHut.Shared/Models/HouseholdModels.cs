@@ -8,7 +8,11 @@ public enum RoutineTimeOfDay { Anytime, Morning, Afternoon, Evening }
 public enum MealSlot { Breakfast, Lunch, Dinner, Snack }
 public enum SharedListType { Grocery, Todo, Packing }
 public enum PhotoSourceProvider { Demo, LocalUpload, Immich, GooglePhotos }
-public enum HutThemeMode { Warm, Light, Dark, Forest, Ocean, Lavender, Midnight, Sunset }
+public enum HutThemeMode
+{
+    Warm, Light, Dark, Forest, Ocean, Lavender, Midnight, Sunset,
+    Christmas, Halloween, Easter, Valentines, Summer, Autumn
+}
 
 public class Household
 {
@@ -158,6 +162,7 @@ public class HutSettings
 {
     public string HouseholdName { get; set; } = "The Hut";
     public HutThemeMode Theme { get; set; } = HutThemeMode.Warm;
+    public bool EnableSeasonalEffects { get; set; } = true;
     public bool KeepScreenAwake { get; set; } = true;
     public int ScreensaverIdleMinutes { get; set; } = 5;
     public int PollingIntervalSeconds { get; set; } = 300;

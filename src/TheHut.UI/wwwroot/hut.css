@@ -127,6 +127,103 @@
     --hut-radius: 18px;
 }
 
+/* Seasonal Themes */
+[data-theme="christmas"] {
+    --hut-bg: #10231B;
+    --hut-surface: #183328;
+    --hut-surface-soft: #214234;
+    --hut-border: #2C5745;
+    --hut-text: #F9F6EE;
+    --hut-text-muted: #B4CEBF;
+    --hut-accent: #D63A3A;
+    --hut-accent-hover: #EA4C4C;
+    --hut-sage: #3FA36C;
+    --hut-amber: #F4C95D;
+    --hut-danger: #F87171;
+    --hut-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+    --hut-radius: 18px;
+}
+
+[data-theme="halloween"] {
+    --hut-bg: #161021;
+    --hut-surface: #221933;
+    --hut-surface-soft: #2E2244;
+    --hut-border: #423161;
+    --hut-text: #FAF4FF;
+    --hut-text-muted: #BCAAD6;
+    --hut-accent: #F97316;
+    --hut-accent-hover: #FB923C;
+    --hut-sage: #84CC16;
+    --hut-amber: #FBBF24;
+    --hut-danger: #EF4444;
+    --hut-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    --hut-radius: 18px;
+}
+
+[data-theme="easter"] {
+    --hut-bg: #F9FBF2;
+    --hut-surface: #FFFFFF;
+    --hut-surface-soft: #EEF5DF;
+    --hut-border: #DCE9C5;
+    --hut-text: #2D3528;
+    --hut-text-muted: #6C7B63;
+    --hut-accent: #EC7FA9;
+    --hut-accent-hover: #DD6594;
+    --hut-sage: #67B99A;
+    --hut-amber: #F2C14E;
+    --hut-danger: #E06D6D;
+    --hut-shadow: 0 4px 18px rgba(45, 53, 40, 0.06);
+    --hut-radius: 18px;
+}
+
+[data-theme="valentines"] {
+    --hut-bg: #FFF2F5;
+    --hut-surface: #FFFFFF;
+    --hut-surface-soft: #FFE1E9;
+    --hut-border: #FBC7D4;
+    --hut-text: #3B1824;
+    --hut-text-muted: #8E4B62;
+    --hut-accent: #E11D48;
+    --hut-accent-hover: #BE123C;
+    --hut-sage: #EC4899;
+    --hut-amber: #F59E0B;
+    --hut-danger: #B91C1C;
+    --hut-shadow: 0 4px 18px rgba(59, 24, 36, 0.08);
+    --hut-radius: 18px;
+}
+
+[data-theme="summer"] {
+    --hut-bg: #F0FAFF;
+    --hut-surface: #FFFFFF;
+    --hut-surface-soft: #DFF3FE;
+    --hut-border: #BAE3FB;
+    --hut-text: #102E42;
+    --hut-text-muted: #4C7794;
+    --hut-accent: #F59E0B;
+    --hut-accent-hover: #D97706;
+    --hut-sage: #06B6D4;
+    --hut-amber: #FBBF24;
+    --hut-danger: #EF4444;
+    --hut-shadow: 0 4px 18px rgba(16, 46, 66, 0.07);
+    --hut-radius: 18px;
+}
+
+[data-theme="autumn"] {
+    --hut-bg: #FBF4EB;
+    --hut-surface: #FFFFFF;
+    --hut-surface-soft: #F4E4D2;
+    --hut-border: #E6CCB0;
+    --hut-text: #362014;
+    --hut-text-muted: #82583E;
+    --hut-accent: #C85A17;
+    --hut-accent-hover: #A84910;
+    --hut-sage: #6E8B3D;
+    --hut-amber: #E09F3E;
+    --hut-danger: #B83B3B;
+    --hut-shadow: 0 4px 18px rgba(54, 32, 20, 0.07);
+    --hut-radius: 18px;
+}
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -819,4 +916,109 @@ input[type="checkbox"] {
     font-weight: 700;
     background: var(--hut-surface-soft);
     color: var(--hut-text);
+}
+
+/* Seasonal Decorative Overlay — strictly non-interactive so it never blocks taps */
+.hut-seasonal-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 40;
+    overflow: hidden;
+}
+
+.hut-seasonal-particle {
+    position: absolute;
+    top: -10%;
+    user-select: none;
+    opacity: 0.85;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+}
+
+.hut-seasonal-fall {
+    animation-name: hutSeasonalFall;
+}
+
+.hut-seasonal-rise {
+    top: auto;
+    bottom: -10%;
+    animation-name: hutSeasonalRise;
+}
+
+.hut-seasonal-drift {
+    animation-name: hutSeasonalDrift;
+}
+
+.hut-seasonal-corner-badge {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    font-size: 2rem;
+    opacity: 0.88;
+    animation: hutGentleBob 4s ease-in-out infinite;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2));
+}
+
+@media (max-width: 767px) {
+    .hut-seasonal-corner-badge {
+        bottom: 76px;
+        right: 12px;
+        font-size: 1.55rem;
+    }
+}
+
+.hut-christmas-lights {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 10px;
+    display: flex;
+    justify-content: space-around;
+    z-index: 41;
+}
+
+.hut-bulb {
+    width: 9px;
+    height: 12px;
+    border-radius: 0 0 6px 6px;
+    animation: hutTwinkle 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes hutSeasonalFall {
+    0%   { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+    10%  { opacity: 0.85; }
+    90%  { opacity: 0.8; }
+    100% { transform: translate3d(35px, 112vh, 0) rotate(320deg); opacity: 0; }
+}
+
+@keyframes hutSeasonalRise {
+    0%   { transform: translate3d(0, 10vh, 0) scale(0.85); opacity: 0; }
+    15%  { opacity: 0.85; }
+    85%  { opacity: 0.8; }
+    100% { transform: translate3d(-25px, -112vh, 0) scale(1.15); opacity: 0; }
+}
+
+@keyframes hutSeasonalDrift {
+    0%   { transform: translate3d(-10vw, 15vh, 0) rotate(-8deg); opacity: 0; }
+    15%  { opacity: 0.85; }
+    50%  { transform: translate3d(50vw, 25vh, 0) rotate(8deg); opacity: 0.9; }
+    85%  { opacity: 0.8; }
+    100% { transform: translate3d(110vw, 12vh, 0) rotate(-6deg); opacity: 0; }
+}
+
+@keyframes hutGentleBob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-7px); }
+}
+
+@keyframes hutTwinkle {
+    0%   { opacity: 0.45; box-shadow: 0 0 4px currentColor; }
+    100% { opacity: 1; box-shadow: 0 0 12px currentColor; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hut-seasonal-layer { display: none; }
 }
