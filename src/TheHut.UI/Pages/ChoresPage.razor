@@ -13,6 +13,9 @@
     </div>
 
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _showCompleted = !_showCompleted">
+            @(_showCompleted ? "Hide Completed" : $"Completed ({App.State.Chores.Count(c => c.IsCompletedForCycle)})")
+        </button>
         <button class="hut-btn hut-btn-sm" @onclick="ToggleVacationModeAsync"
                 style="@(App.State.Settings.VacationModeEnabled ? "background: var(--hut-sage); color: #fff; border-color: transparent;" : "")">
             ✈️ @(App.State.Settings.VacationModeEnabled ? "Vacation Mode: ON" : "Vacation Mode")
@@ -33,41 +36,47 @@
     <div class="hut-grid-auto">
         @foreach (var member in App.State.Members)
         {
-            var memberChores = App.State.Chores.Where(c => c.AssignedMemberId == member.Id).ToList();
+            var memberChores = App.State.Chores
+                .Where(c => c.AssignedMemberId == member.Id && (_showCompleted || !c.IsCompletedForCycle || _slidingIds.Contains(c.Id)))
+                .ToList();
             <div class="hut-card" style="border-top: 5px solid @member.ColorHex;">
                 <div class="hut-card-header">
                     <h2 class="hut-card-title">@member.Avatar @member.Name</h2>
                     @if (member.Role == MemberRole.Kid)
                     {
-                        <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-amber) 24%, transparent);">⭐ @member.StarsBalance stars</span>
+                        <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-amber) 24%, transparent);">@App.ThemePack.CurrencyIcon @member.StarsBalance @App.ThemePack.CurrencyName</span>
                     }
                 </div>
 
                 @if (memberChores.Count == 0)
                 {
-                    <p class="hut-muted">No chores assigned yet.</p>
+                    <p class="hut-muted">🎉 All done for now!</p>
                 }
                 else
                 {
                     @foreach (var chore in memberChores)
                     {
                         var room = App.GetRoom(chore.RoomId);
-                        <div class="hut-row-item" style="border-left-color: @member.ColorHex;">
+                        var isSliding = _slidingIds.Contains(chore.Id);
+                        var isTicked = chore.IsCompletedForCycle || isSliding;
+                        <div @key="chore.Id"
+                             class="hut-row-item @(isSliding ? "hut-sliding-out" : "")"
+                             style="border-left-color: @member.ColorHex;">
                             <button type="button"
-                                    class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
-                                    aria-pressed="@chore.IsCompletedForCycle.ToString().ToLowerInvariant()"
+                                    class="hut-check-circle @(isTicked ? "done" : "")"
+                                    aria-pressed="@isTicked.ToString().ToLowerInvariant()"
                                     aria-label="Toggle @chore.Title"
-                                    @onclick="() => App.ToggleChoreAsync(chore)">
-                                @(chore.IsCompletedForCycle ? "✓" : "")
+                                    @onclick="() => HandleChoreTickAsync(chore)">
+                                @(isTicked ? "✓" : "")
                             </button>
                             <div style="flex: 1;">
-                                <div style="font-weight: 700; @(chore.IsCompletedForCycle ? "text-decoration: line-through; opacity: 0.6;" : "")">
+                                <div style="font-weight: 700; @(isTicked ? "text-decoration: line-through; opacity: 0.6;" : "")">
                                     @chore.Title
                                 </div>
                                 <div class="hut-muted" style="font-size: 0.78rem;">
                                     @chore.Cadence
                                     @(room is not null ? $" · {room.Icon} {room.Name}" : "")
-                                    @(chore.StarReward > 0 ? $" · ⭐ +{chore.StarReward}" : "")
+                                    @(chore.StarReward > 0 ? $" · {App.ThemePack.CurrencyIcon} +{chore.StarReward}" : "")
                                 </div>
                             </div>
                         </div>
@@ -96,20 +105,24 @@ else if (_tab == "rooms")
                     <div class="hut-progress-fill" style="width: @pct%; background: @room.ColorHex;"></div>
                 </div>
 
-                @foreach (var chore in roomChores)
+                @foreach (var chore in roomChores.Where(c => _showCompleted || !c.IsCompletedForCycle || _slidingIds.Contains(c.Id)))
                 {
                     var isCalmOverdue = !App.State.Settings.VacationModeEnabled
                         && !chore.IsCompletedForCycle
                         && chore.DueDate.HasValue
                         && chore.DueDate.Value < DateOnly.FromDateTime(DateTime.Today);
+                    var isSliding = _slidingIds.Contains(chore.Id);
+                    var isTicked = chore.IsCompletedForCycle || isSliding;
 
-                    <div class="hut-row-item" style="border-left-color: @room.ColorHex; margin-top: 10px;">
+                    <div @key="chore.Id"
+                         class="hut-row-item @(isSliding ? "hut-sliding-out" : "")"
+                         style="border-left-color: @room.ColorHex; margin-top: 10px;">
                         <button type="button"
-                                class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
-                                aria-pressed="@chore.IsCompletedForCycle.ToString().ToLowerInvariant()"
+                                class="hut-check-circle @(isTicked ? "done" : "")"
+                                aria-pressed="@isTicked.ToString().ToLowerInvariant()"
                                 aria-label="Toggle @chore.Title"
-                                @onclick="() => App.ToggleChoreAsync(chore)">
-                            @(chore.IsCompletedForCycle ? "✓" : "")
+                                @onclick="() => HandleChoreTickAsync(chore)">
+                            @(isTicked ? "✓" : "")
                         </button>
                         <div style="flex: 1;">
                             <div style="font-weight: 700;">@chore.Title</div>
@@ -226,6 +239,8 @@ else
 
 @code {
     private string _tab = "people";
+    private bool _showCompleted;
+    private readonly HashSet<Guid> _slidingIds = [];
     private Guid? _selectedKidId;
     private string? _rewardMessage;
     private bool _showNewChore;
@@ -237,6 +252,18 @@ else
     {
         App.Changed += OnChanged;
         _selectedKidId = App.State.Members.FirstOrDefault(m => m.Role == MemberRole.Kid)?.Id;
+    }
+
+    private async Task HandleChoreTickAsync(ChoreItem chore)
+    {
+        if (!chore.IsCompletedForCycle && !_showCompleted)
+        {
+            _slidingIds.Add(chore.Id);
+            StateHasChanged();
+            await Task.Delay(370);
+            _slidingIds.Remove(chore.Id);
+        }
+        await App.ToggleChoreAsync(chore);
     }
 
     private async Task ToggleVacationModeAsync()

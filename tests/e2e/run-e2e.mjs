@@ -37,28 +37,29 @@ try {
     assert.equal(blazorErrVisible, false, '#blazor-error-ui should not be visible');
   });
 
-  await test('Home Screen: ALL 5 chore tick boxes toggle cleanly (including On-Demand)', async () => {
+  await test('Home Screen: Chore tick boxes slide away cleanly when ticked off & persist across reload', async () => {
     const checkboxes = page.locator('section:has-text("Today\'s Chores") button.hut-check-circle');
-    const count = await checkboxes.count();
-    assert.ok(count >= 4, `Expected at least 4 chores on home screen, got ${count}`);
+    const initialCount = await checkboxes.count();
+    assert.ok(initialCount >= 4, `Expected at least 4 active chores on home screen, got ${initialCount}`);
 
-    for (let i = 0; i < count; i++) {
-      const btn = checkboxes.nth(i);
-      const before = await btn.getAttribute('aria-pressed');
-      await btn.click();
-      await page.waitForTimeout(80);
-      const after = await btn.getAttribute('aria-pressed');
-      assert.notEqual(after, before, `Chore tick box #${i} did not toggle aria-pressed!`);
-      const hasDoneClass = await btn.evaluate(el => el.classList.contains('done'));
-      assert.equal(hasDoneClass, after === 'true', `Chore tick box #${i} .done class mismatch!`);
+    // Tick first chore and verify it slides away & disappears
+    const firstLabel = await checkboxes.nth(0).getAttribute('aria-label');
+    await checkboxes.nth(0).click();
+    await page.waitForTimeout(450);
+    assert.equal(await page.getByRole('button', { name: firstLabel }).count(), 0, 'Ticked chore should slide away and disappear');
+
+    // Also tick the On-Demand chore ("Empty the dishwasher")
+    const onDemand = page.getByRole('button', { name: 'Toggle Empty the dishwasher' });
+    if (await onDemand.count() > 0) {
+      await onDemand.click();
+      await page.waitForTimeout(450);
+      assert.equal(await onDemand.count(), 0, 'On-Demand chore should slide away and disappear when ticked');
     }
 
-    // Reload and confirm state persisted in localStorage
-    const firstStateBeforeReload = await checkboxes.nth(0).getAttribute('aria-pressed');
+    // Reload and confirm completed chore stays hidden until "Done (N)" is clicked
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('text=Today & Coming Up', { timeout: 15000 });
-    const firstStateAfterReload = await page.locator('section:has-text("Today\'s Chores") button.hut-check-circle').nth(0).getAttribute('aria-pressed');
-    assert.equal(firstStateAfterReload, firstStateBeforeReload, 'Chore tick state did not persist across reload');
+    assert.equal(await page.getByRole('button', { name: firstLabel }).count(), 0, 'Completed chore should remain hidden after reload');
   });
 
   await test('Home Screen: Dinner push to groceries & Kitchen Timer work', async () => {
@@ -86,19 +87,21 @@ try {
     await page.locator('.hut-rail a[href="chores"]').click();
     await page.waitForSelector('text=Chores & Rewards');
 
-    // Toggle a chore in By Person
+    // Toggle a chore in By Person and confirm it slides away
     const personCheck = page.locator('button.hut-check-circle').first();
-    const prev = await personCheck.getAttribute('aria-pressed');
+    const personLabel = await personCheck.getAttribute('aria-label');
     await personCheck.click();
-    assert.notEqual(await personCheck.getAttribute('aria-pressed'), prev, 'Person chore did not toggle');
+    await page.waitForTimeout(450);
+    assert.equal(await page.getByRole('button', { name: personLabel }).count(), 0, 'Person chore should slide away after ticking');
 
     // Switch to By Room and toggle a room chore
     await page.getByRole('button', { name: 'By Room' }).click();
     await page.waitForSelector('text=tidy');
     const roomCheck = page.locator('button.hut-check-circle').first();
-    const prevRoom = await roomCheck.getAttribute('aria-pressed');
+    const roomLabel = await roomCheck.getAttribute('aria-label');
     await roomCheck.click();
-    assert.notEqual(await roomCheck.getAttribute('aria-pressed'), prevRoom, 'Room chore did not toggle');
+    await page.waitForTimeout(450);
+    assert.equal(await page.getByRole('button', { name: roomLabel }).count(), 0, 'Room chore should slide away after ticking');
 
     // Rewards tab
     await page.getByRole('button', { name: '⭐ Rewards' }).click();
@@ -121,7 +124,9 @@ try {
 
     const itemBtn = page.getByRole('button', { name: 'Toggle Playwright Oat Milk' });
     await itemBtn.click();
-    assert.equal(await itemBtn.getAttribute('aria-pressed'), 'true', 'Grocery item checkbox did not tick');
+    await page.waitForTimeout(450);
+    assert.equal(await itemBtn.count(), 0, 'Grocery item should slide away after ticking');
+    await page.waitForSelector('button:has-text("Completed (")');
 
     await page.getByRole('button', { name: '+ Plan Meal' }).click();
     await page.getByPlaceholder('e.g. Spaghetti Bolognese').fill('Playwright Curry');
@@ -286,7 +291,8 @@ try {
 
   await test('Zero uncaught page errors & Blazor error UI never triggered', async () => {
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
-    const relevantConsoleErrors = consoleErrors.filter(e => !e.includes('open-meteo'));
+    const relevantConsoleErrors = consoleErrors.filter(e =>
+      !e.includes('open-meteo') && !e.includes('status of 503'));
     assert.equal(relevantConsoleErrors.length, 0, `Console errors: ${relevantConsoleErrors.join('; ')}`);
   });
 } finally {

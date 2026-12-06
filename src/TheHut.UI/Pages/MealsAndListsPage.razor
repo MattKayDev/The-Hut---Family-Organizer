@@ -75,43 +75,75 @@
         </div>
 
         @{
-            var items = App.State.ListItems
-                .Where(x => x.ListType == _listType)
-                .OrderBy(x => x.IsChecked)
-                .ThenBy(x => x.Category)
+            var allItems = App.State.ListItems.Where(x => x.ListType == _listType).ToList();
+            var activeItems = allItems
+                .Where(x => !x.IsChecked || _slidingIds.Contains(x.Id))
+                .OrderBy(x => x.Category)
                 .ToList();
+            var checkedItems = allItems.Where(x => x.IsChecked && !_slidingIds.Contains(x.Id)).ToList();
         }
 
-        @if (items.Count == 0)
+        @if (activeItems.Count == 0)
         {
-            <p class="hut-muted">List is empty.</p>
+            <p class="hut-muted">🎉 Everything on your @_listType list is ticked off!</p>
         }
         else
         {
-            @foreach (var item in items)
+            @foreach (var item in activeItems)
             {
-                <div class="hut-row-item" style="border-left-color: @(item.IsChecked ? "var(--hut-border)" : "var(--hut-accent)"); opacity: @(item.IsChecked ? "0.6" : "1");">
+                var isSliding = _slidingIds.Contains(item.Id);
+                var isTicked = item.IsChecked || isSliding;
+                <div @key="item.Id"
+                     class="hut-row-item @(isSliding ? "hut-sliding-out" : "")"
+                     style="border-left-color: var(--hut-accent);">
                     <button type="button"
-                            class="hut-check-circle @(item.IsChecked ? "done" : "")"
-                            aria-pressed="@item.IsChecked.ToString().ToLowerInvariant()"
+                            class="hut-check-circle @(isTicked ? "done" : "")"
+                            aria-pressed="@isTicked.ToString().ToLowerInvariant()"
                             aria-label="Toggle @item.Title"
                             @onclick="() => ToggleListItemAsync(item)">
-                        @(item.IsChecked ? "✓" : "")
+                        @(isTicked ? "✓" : "")
                     </button>
                     <div style="flex: 1;">
-                        <div style="font-weight: 700; @(item.IsChecked ? "text-decoration: line-through;" : "")">@item.Title</div>
+                        <div style="font-weight: 700; @(isTicked ? "text-decoration: line-through; opacity: 0.6;" : "")">@item.Title</div>
                         <div class="hut-muted" style="font-size: 0.78rem;">@item.Category</div>
                     </div>
-                    <button class="hut-btn hut-btn-sm" @onclick="() => RemoveListItemAsync(item)">✕</button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="() => RemoveListItemAsync(item)">✕</button>
                 </div>
             }
+        }
 
-            @if (items.Any(x => x.IsChecked))
-            {
-                <button class="hut-btn hut-btn-sm" style="margin-top: 8px;" @onclick="ClearCheckedAsync">
-                    Clear Checked Items
-                </button>
-            }
+        @if (checkedItems.Count > 0)
+        {
+            <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--hut-border);">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _showChecked = !_showChecked">
+                        @(_showChecked ? "▾" : "▸") Completed (@checkedItems.Count)
+                    </button>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="ClearCheckedAsync">
+                        Clear Completed
+                    </button>
+                </div>
+
+                @if (_showChecked)
+                {
+                    <div style="margin-top: 10px;">
+                        @foreach (var item in checkedItems)
+                        {
+                            <div @key="item.Id" class="hut-row-item" style="border-left-color: var(--hut-border); opacity: 0.65;">
+                                <button type="button"
+                                        class="hut-check-circle done"
+                                        aria-pressed="true"
+                                        aria-label="Toggle @item.Title"
+                                        @onclick="() => ToggleListItemAsync(item)">
+                                    ✓
+                                </button>
+                                <div style="flex: 1; text-decoration: line-through; font-weight: 600;">@item.Title</div>
+                                <button type="button" class="hut-btn hut-btn-sm" @onclick="() => RemoveListItemAsync(item)">✕</button>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
         }
     </section>
 </div>
@@ -156,6 +188,8 @@
     private SharedListType _listType = SharedListType.Grocery;
     private string _newItemTitle = string.Empty;
     private bool _showMealModal;
+    private bool _showChecked;
+    private readonly HashSet<Guid> _slidingIds = [];
     private MealEntry _newMeal = new();
 
     protected override void OnInitialized() => App.Changed += OnChanged;
@@ -203,6 +237,13 @@
 
     private async Task ToggleListItemAsync(SharedListItem item)
     {
+        if (!item.IsChecked)
+        {
+            _slidingIds.Add(item.Id);
+            StateHasChanged();
+            await Task.Delay(370);
+            _slidingIds.Remove(item.Id);
+        }
         item.IsChecked = !item.IsChecked;
         await App.SaveAsync();
     }

@@ -147,32 +147,58 @@
         <section class="hut-card">
             <div class="hut-card-header">
                 <h2 class="hut-card-title">✅ Today's Chores</h2>
-                <a class="hut-btn hut-btn-sm" href="chores" style="text-decoration: none;">All Chores →</a>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    @{
+                        var completedCount = App.State.Chores.Count(c => c.IsCompletedForCycle);
+                        var activeChores = App.State.Chores
+                            .Where(c => _showCompletedChores || !c.IsCompletedForCycle || _slidingIds.Contains(c.Id))
+                            .Take(6)
+                            .ToList();
+                    }
+                    @if (completedCount > 0)
+                    {
+                        <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _showCompletedChores = !_showCompletedChores">
+                            @(_showCompletedChores ? "Hide Done" : $"Done ({completedCount})")
+                        </button>
+                    }
+                    <a class="hut-btn hut-btn-sm" href="chores" style="text-decoration: none;">All →</a>
+                </div>
             </div>
 
-            @foreach (var chore in App.State.Chores.Take(5))
+            @if (activeChores.Count == 0)
             {
-                var member = App.GetMember(chore.AssignedMemberId);
-                var room = App.GetRoom(chore.RoomId);
-                <div class="hut-row-item" style="border-left-color: @(member?.ColorHex ?? room?.ColorHex ?? "var(--hut-sage)");">
-                    <button type="button"
-                            class="hut-check-circle @(chore.IsCompletedForCycle ? "done" : "")"
-                            aria-pressed="@chore.IsCompletedForCycle.ToString().ToLowerInvariant()"
-                            aria-label="Toggle @chore.Title"
-                            @onclick="() => App.ToggleChoreAsync(chore)">
-                        @(chore.IsCompletedForCycle ? "✓" : "")
-                    </button>
-                    <div style="flex: 1;">
-                        <div style="font-weight: 700; @(chore.IsCompletedForCycle ? "text-decoration: line-through; opacity: 0.6;" : "")">
-                            @chore.Title
-                        </div>
-                        <div class="hut-muted" style="font-size: 0.8rem;">
-                            @(room is not null ? $"{room.Icon} {room.Name}" : "")
-                            @(member is not null ? $" · {member.Avatar} {member.Name}" : "")
-                            @(chore.StarReward > 0 ? $" · ⭐ +{chore.StarReward}" : "")
+                <p class="hut-muted">🎉 All chores ticked off for today!</p>
+            }
+            else
+            {
+                @foreach (var chore in activeChores)
+                {
+                    var member = App.GetMember(chore.AssignedMemberId);
+                    var room = App.GetRoom(chore.RoomId);
+                    var isSliding = _slidingIds.Contains(chore.Id);
+                    var isTicked = chore.IsCompletedForCycle || isSliding;
+                    <div @key="chore.Id"
+                         class="hut-row-item @(isSliding ? "hut-sliding-out" : "")"
+                         style="border-left-color: @(member?.ColorHex ?? room?.ColorHex ?? "var(--hut-sage)");">
+                        <button type="button"
+                                class="hut-check-circle @(isTicked ? "done" : "")"
+                                aria-pressed="@isTicked.ToString().ToLowerInvariant()"
+                                aria-label="Toggle @chore.Title"
+                                @onclick="() => HandleChoreTickAsync(chore)">
+                            @(isTicked ? "✓" : "")
+                        </button>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 700; @(isTicked ? "text-decoration: line-through; opacity: 0.6;" : "")">
+                                @chore.Title
+                            </div>
+                            <div class="hut-muted" style="font-size: 0.8rem;">
+                                @(room is not null ? $"{room.Icon} {room.Name}" : "")
+                                @(member is not null ? $" · {member.Avatar} {member.Name}" : "")
+                                @(chore.StarReward > 0 ? $" · {App.ThemePack.CurrencyIcon} +{chore.StarReward}" : "")
+                            </div>
                         </div>
                     </div>
-                </div>
+                }
             }
         </section>
 
@@ -221,10 +247,24 @@
 @code {
     private bool _hideStandaloneNotice;
     private bool _ingredientsAdded;
+    private bool _showCompletedChores;
+    private readonly HashSet<Guid> _slidingIds = [];
     private string _customTimerLabel = string.Empty;
     private int _customTimerMinutes = 15;
 
     protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private async Task HandleChoreTickAsync(ChoreItem chore)
+    {
+        if (!chore.IsCompletedForCycle && !_showCompletedChores)
+        {
+            _slidingIds.Add(chore.Id);
+            StateHasChanged();
+            await Task.Delay(370);
+            _slidingIds.Remove(chore.Id);
+        }
+        await App.ToggleChoreAsync(chore);
+    }
 
     private async Task PushDinnerIngredients(MealEntry meal)
     {
