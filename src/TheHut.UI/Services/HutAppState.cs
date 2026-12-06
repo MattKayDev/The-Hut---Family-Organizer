@@ -66,6 +66,11 @@ public class HutAppState : IAsyncDisposable
             m.PersonalPin = m.Name.Equals("Sarah", StringComparison.OrdinalIgnoreCase) ? "2222" : "1111";
             migrated = true;
         }
+        if (!State.Members.Any(m => m.IsOwner))
+        {
+            var firstParent = State.Members.FirstOrDefault(m => m.Role == MemberRole.Parent) ?? State.Members.FirstOrDefault();
+            if (firstParent is not null) { firstParent.IsOwner = true; migrated = true; }
+        }
         if (migrated) await _store.SaveSnapshotAsync(State);
 
         ApplyAutoSeasonalIfEnabled();
@@ -205,6 +210,7 @@ public class HutAppState : IAsyncDisposable
             Avatar = "🙂",
             ColorHex = "#3B82F6",
             Role = MemberRole.Parent,
+            IsOwner = true,
             PersonalPin = string.IsNullOrWhiteSpace(firstParentPin) ? "1111" : firstParentPin.Trim()
         });
 
@@ -372,6 +378,7 @@ public class HutAppState : IAsyncDisposable
     }
 
     public FamilyMember? GetMember(Guid? id) => id is null ? null : State.Members.FirstOrDefault(m => m.Id == id);
+    public FamilyMember? GetOwner() => State.Members.FirstOrDefault(m => m.IsOwner) ?? State.Members.FirstOrDefault(m => m.Role == MemberRole.Parent);
     public Room? GetRoom(Guid? id) => id is null ? null : State.Rooms.FirstOrDefault(r => r.Id == id);
 
     public async Task ToggleChoreAsync(ChoreItem chore)

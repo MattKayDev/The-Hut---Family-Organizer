@@ -98,11 +98,17 @@ try {
     await page.getByRole('button', { name: /Import 2 Items/ }).click();
     await page.getByRole('button', { name: '✕ Close' }).click();
 
-    // Toddler & Kids Mode: open, view picture chores, check Rewards tab & exit with Parent PIN
+    // Toddler & Kids Mode: open, check Draw & Play pad, test Not Enough Points popup & exit with Parent PIN
     await page.getByRole('button', { name: '🧒 Kids Mode' }).click();
     await page.waitForSelector('.hut-kids-overlay');
+    await page.getByRole('button', { name: '🎨 Draw & Play' }).click();
+    await page.waitForSelector('#hut-kids-canvas');
     await page.getByRole('button', { name: '🎁 Rewards' }).click();
-    await page.waitForSelector('text=Pick Friday Movie');
+    await page.waitForSelector('text=Ice Cream Trip');
+    // Ice Cream Trip costs 20 -> tapping it should show Not Enough popup!
+    await page.getByRole('button', { name: /Need \d+ more/ }).first().click();
+    await page.waitForSelector('text=Not Enough');
+    await page.getByRole('button', { name: /Keep Going/ }).click();
     await page.getByRole('button', { name: '🔒 Parent Exit' }).click();
     await page.getByPlaceholder('Parent PIN').fill('1111');
     await page.getByRole('button', { name: 'Exit', exact: true }).click();
@@ -283,8 +289,11 @@ try {
     await page.waitForSelector('.hut-screensaver', { state: 'detached' });
   });
 
-  await test('Settings: All 6 sub-menus, 8 classic themes & 6 seasonal themes with animated effects work', async () => {
+  await test('Settings: Owner PIN gate, all 6 sub-menus, 8 classic themes & 7 full themes work', async () => {
     await page.locator('.hut-rail a[href="settings"]').click();
+    await page.waitForSelector('text=Hut Owner Settings');
+    await page.getByPlaceholder('Owner PIN').fill('1111');
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
     await page.waitForSelector('nav[aria-label="Settings sections"]');
 
     const classicThemes = [

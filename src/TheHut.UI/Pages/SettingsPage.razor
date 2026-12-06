@@ -3,11 +3,47 @@
 @inject HutAppState App
 @inject IJSRuntime JS
 
+@{
+    var owner = App.GetOwner();
+    var needsOwnerUnlock = owner is not null && !string.IsNullOrWhiteSpace(owner.PersonalPin) && !_ownerUnlocked;
+}
+
 <div class="hut-card-header" style="margin-bottom: 14px;">
     <h1 class="hut-card-title" style="font-size: 1.45rem;">⚙️ Settings</h1>
-    <button type="button" class="hut-btn hut-btn-primary" @onclick="SaveSettingsAsync">Save Changes</button>
+    @if (!needsOwnerUnlock)
+    {
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            @if (owner is not null && !string.IsNullOrWhiteSpace(owner.PersonalPin))
+            {
+                <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _ownerUnlocked = false">🔒 Lock Settings</button>
+            }
+            <button type="button" class="hut-btn hut-btn-primary" @onclick="SaveSettingsAsync">Save Changes</button>
+        </div>
+    }
 </div>
 
+@if (needsOwnerUnlock && owner is not null)
+{
+    <section class="hut-card" style="max-width: 480px; margin: 24px auto; text-align: center; padding: 32px 24px;">
+        <div style="font-size: 2.8rem;">👑🔒</div>
+        <h2 style="margin: 10px 0 6px;">Hut Owner Settings</h2>
+        <p class="hut-muted" style="margin-top: 0;">
+            Only the Hut Owner (<strong>@owner.Avatar @owner.Name</strong>) can change household settings.
+            Enter @owner.Name's personal PIN to unlock (Demo: <code>1111</code>).
+        </p>
+        <div style="display: flex; gap: 8px; max-width: 300px; margin: 16px auto 0;">
+            <input class="hut-input" type="password" inputmode="numeric" maxlength="8" placeholder="Owner PIN"
+                   @bind="_ownerPinInput" @onkeydown="HandleOwnerPinKeyDown" />
+            <button type="button" class="hut-btn hut-btn-primary" @onclick="VerifyOwnerPin">Unlock</button>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_ownerPinError))
+        {
+            <div style="color: var(--hut-danger); font-weight: 700; margin-top: 10px; font-size: 0.86rem;">@_ownerPinError</div>
+        }
+    </section>
+}
+else
+{
 @if (!string.IsNullOrWhiteSpace(_statusMsg))
 {
     <div class="hut-banner" style="background: color-mix(in srgb, var(--hut-sage) 18%, var(--hut-surface)); border-color: var(--hut-sage);">
@@ -219,6 +255,15 @@
                         <div style="flex: 1;">
                             <strong>@m.Name</strong>
                             <span class="hut-badge" style="margin-left: 6px;">@m.Role</span>
+                            @if (m.IsOwner)
+                            {
+                                <span class="hut-badge" style="margin-left: 4px; background: color-mix(in srgb, var(--hut-amber) 28%, transparent);">👑 Hut Owner</span>
+                            }
+                            else if (m.Role == MemberRole.Parent)
+                            {
+                                <button type="button" class="hut-btn hut-btn-sm" style="margin-left: 6px; min-height: 26px; padding: 2px 8px; font-size: 0.74rem;"
+                                        @onclick="() => SetOwnerAsync(m)">Make Owner</button>
+                            }
                             @if (!string.IsNullOrWhiteSpace(m.PersonalPin))
                             {
                                 <span class="hut-badge" style="margin-left: 4px;">🔒 PIN Set</span>
@@ -416,6 +461,7 @@
         }
     </div>
 </div>
+}
 
 @code {
     private record ThemeOption(HutThemeMode Mode, string Label, string Tagline, string Bg, string Accent, string Sage);
@@ -445,12 +491,42 @@
 
     private string _section = "appearance";
     private string? _statusMsg;
+    private bool _ownerUnlocked;
+    private string _ownerPinInput = string.Empty;
+    private string? _ownerPinError;
     private string _newAvatar = "🙂";
     private string _newName = string.Empty;
     private MemberRole _newRole = MemberRole.Kid;
     private string _newColor = "#8B5CF6";
 
     protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void HandleOwnerPinKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") VerifyOwnerPin();
+    }
+
+    private void VerifyOwnerPin()
+    {
+        var owner = App.GetOwner();
+        if (owner is null || string.Equals(_ownerPinInput.Trim(), owner.PersonalPin, StringComparison.Ordinal))
+        {
+            _ownerUnlocked = true;
+            _ownerPinInput = string.Empty;
+            _ownerPinError = null;
+        }
+        else
+        {
+            _ownerPinError = $"Incorrect PIN for Hut Owner ({owner.Name}).";
+        }
+    }
+
+    private async Task SetOwnerAsync(FamilyMember newOwner)
+    {
+        foreach (var m in App.State.Members) m.IsOwner = m.Id == newOwner.Id;
+        await App.SaveAsync();
+        _statusMsg = $"👑 {newOwner.Name} is now the Hut Owner!";
+    }
 
     private async Task SaveSettingsAsync()
     {

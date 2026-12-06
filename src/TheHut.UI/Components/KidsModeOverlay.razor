@@ -47,6 +47,9 @@
             <button type="button" class="hut-btn @(_tab == "rewards" ? "hut-btn-primary" : "")" style="font-size: 1.1rem; min-height: 54px; padding: 10px 22px;" @onclick='() => _tab = "rewards"'>
                 🎁 Rewards
             </button>
+            <button type="button" class="hut-btn @(_tab == "draw" ? "hut-btn-primary" : "")" style="font-size: 1.1rem; min-height: 54px; padding: 10px 22px;" @onclick="OpenDrawTabAsync">
+                🎨 Draw &amp; Play
+            </button>
         </div>
 
         @if (!string.IsNullOrWhiteSpace(_celebrationText))
@@ -127,18 +130,53 @@
                                     @activeKid.StarsBalance / @reward.StarCost @App.ThemePack.CurrencyIcon
                                 </div>
                             </div>
-                            @if (canAfford)
-                            {
-                                <button type="button" class="hut-btn hut-btn-sage" style="width: 100%;" @onclick="() => RedeemKidRewardAsync(activeKid, reward)">
-                                    🎉 Claim Reward!
-                                </button>
-                            }
+                            <button type="button"
+                                    class="hut-btn @(canAfford ? "hut-btn-sage" : "")"
+                                    style="width: 100%;"
+                                    @onclick="() => RedeemKidRewardAsync(activeKid, reward)">
+                                @(canAfford ? "🎉 Claim Reward!" : $"🔒 Need {reward.StarCost - activeKid.StarsBalance} more")
+                            </button>
                         </div>
                     }
                 </div>
             }
+            else if (_tab == "draw")
+            {
+                <div class="hut-card" style="padding: 20px;">
+                    <div class="hut-card-header">
+                        <h2 class="hut-card-title">🎨 Kids Drawing Pad</h2>
+                        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                            @foreach (var col in _kidPenColors)
+                            {
+                                <button type="button"
+                                        @onclick="() => SetKidPenColorAsync(col)"
+                                        style="width: 34px; height: 34px; border-radius: 50%; background: @col; border: 3px solid @(_activePenColor == col ? "var(--hut-text)" : "var(--hut-border)"); cursor: pointer;">
+                                </button>
+                            }
+                            <button type="button" class="hut-btn hut-btn-sm" @onclick="ClearKidCanvasAsync">🧹 Clear</button>
+                            @if (activeKid is not null)
+                            {
+                                <button type="button" class="hut-btn hut-btn-primary hut-btn-sm" @onclick="() => SaveKidDrawingAsync(activeKid)">📌 Pin to Corkboard</button>
+                            }
+                        </div>
+                    </div>
+                    <canvas id="hut-kids-canvas" class="hut-canvas" style="height: 360px;" width="960" height="360"></canvas>
+                </div>
+            }
         </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(_notEnoughPopupText))
+    {
+        <div class="hut-modal-backdrop" style="z-index: 9999;" @onclick="() => _notEnoughPopupText = null">
+            <div class="hut-modal" style="max-width: 420px; text-align: center;" @onclick:stopPropagation="true">
+                <div style="font-size: 3.4rem;">@App.ThemePack.CurrencyIcon</div>
+                <h2 style="margin: 8px 0 6px;">Not Enough @App.ThemePack.CurrencyName Yet!</h2>
+                <p class="hut-muted" style="font-size: 1.05rem;">@_notEnoughPopupText</p>
+                <button type="button" class="hut-btn hut-btn-primary" style="margin-top: 12px; min-width: 140px;" @onclick="() => _notEnoughPopupText = null">Keep Going! 💪</button>
+            </div>
+        </div>
+    }
 
     @if (_showExitPin)
     {
@@ -164,10 +202,63 @@
     private Guid? _selectedKidId;
     private string _tab = "chores";
     private string? _celebrationText;
+    private string? _notEnoughPopupText;
+    private readonly string[] _kidPenColors = ["#EF4444", "#F97316", "#FACC15", "#22C55E", "#3B82F6", "#8B5CF6", "#EC4899", "#1E293B"];
+    private string _activePenColor = "#EF4444";
+    private bool _canvasReady;
     private readonly HashSet<Guid> _slidingIds = [];
     private bool _showExitPin;
     private string _pinInput = string.Empty;
     private string? _pinError;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (App.IsKidsModeActive && _tab == "draw" && !_canvasReady)
+        {
+            _canvasReady = true;
+            await JS.InvokeVoidAsync("hutInterop.initCanvas", "hut-kids-canvas", _activePenColor);
+        }
+        else if (_tab != "draw")
+        {
+            _canvasReady = false;
+        }
+    }
+
+    private Task OpenDrawTabAsync()
+    {
+        _tab = "draw";
+        _canvasReady = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task SetKidPenColorAsync(string color)
+    {
+        _activePenColor = color;
+        await JS.InvokeVoidAsync("hutInterop.setCanvasColor", "hut-kids-canvas", color);
+    }
+
+    private async Task ClearKidCanvasAsync() =>
+        await JS.InvokeVoidAsync("hutInterop.clearCanvas", "hut-kids-canvas");
+
+    private async Task SaveKidDrawingAsync(FamilyMember kid)
+    {
+        var dataUrl = await JS.InvokeAsync<string?>("hutInterop.getCanvasDataUrl", "hut-kids-canvas");
+        if (string.IsNullOrWhiteSpace(dataUrl)) return;
+
+        App.State.Notes.Add(new CorkboardNote
+        {
+            HouseholdId = App.State.Household.Id,
+            AuthorMemberId = kid.Id,
+            Content = $"🎨 {kid.Name}'s Artwork!",
+            ColorHex = "#FEF3C7",
+            DrawingDataUrl = dataUrl,
+            IsPinned = true
+        });
+        await App.SaveAsync();
+        await ClearKidCanvasAsync();
+        _celebrationText = $"Pinned {kid.Name}'s artwork to the Family Corkboard! 🎨";
+        try { await JS.InvokeVoidAsync("hutInterop.playChime"); } catch { }
+    }
 
     protected override void OnInitialized()
     {
@@ -220,6 +311,12 @@
                 await JS.InvokeAsync<bool>("hutInterop.speakText", $"Hooray! {kid.Name} unlocked {reward.Title}!");
             }
             catch { }
+        }
+        else
+        {
+            var needed = reward.StarCost - kid.StarsBalance;
+            _notEnoughPopupText = $"{kid.Name} needs {needed} more {App.ThemePack.CurrencyName} to get {reward.Title}!";
+            try { await JS.InvokeAsync<bool>("hutInterop.speakText", _notEnoughPopupText); } catch { }
         }
     }
 

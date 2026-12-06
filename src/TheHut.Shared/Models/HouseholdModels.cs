@@ -35,6 +35,7 @@ public class FamilyMember
     public string Avatar { get; set; } = "🙂";
     public string ColorHex { get; set; } = "#D97757";
     public MemberRole Role { get; set; } = MemberRole.Parent;
+    public bool IsOwner { get; set; }
     public string? PersonalPin { get; set; }
     public int StarsBalance { get; set; }
     public bool ShowInCalendar { get; set; } = true;

@@ -89,10 +89,35 @@
 @{
     var widgets = App.State.Settings.HomeWidgets;
     var selectedMember = App.GetMember(_selectedMemberId);
+    var countdowns = App.State.Events
+        .Where(e => e.ShowCountdown && e.StartLocal.Date >= DateTime.Today)
+        .Where(e => _selectedMemberId is null || e.MemberId == _selectedMemberId || e.MemberId is null)
+        .OrderBy(e => e.StartLocal)
+        .ToList();
+
+    var hasLeft = widgets.ShowSchedule || (widgets.ShowCountdowns && countdowns.Count > 0) || widgets.ShowDinner;
+    var hasRight = widgets.ShowChores
+        || widgets.ShowKitchenTimers
+        || (widgets.ShowRoutines && App.State.Settings.Features.EnableKidsRoutineMode && App.State.Routines.Count > 0)
+        || (widgets.ShowBirthdays && App.State.Settings.Features.EnableBirthdaysAndGifts && App.State.Birthdays.Count > 0)
+        || (widgets.ShowQuickPings && App.State.Settings.Features.EnableQuickPings)
+        || widgets.ShowCorkboard;
 }
 
-<div class="hut-grid-2">
+@if (!hasLeft && !hasRight)
+{
+    <section class="hut-card" style="text-align: center; padding: 48px 24px;">
+        <div style="font-size: 3rem;">🏡</div>
+        <h2 style="margin: 10px 0 6px;">Clean &amp; Minimal Home Screen</h2>
+        <p class="hut-muted">All Home Screen cards are currently hidden. Tap <strong>⚙️ Customize Home</strong> above to choose which cards to display.</p>
+    </section>
+}
+else
+{
+<div class="@(hasLeft && hasRight ? "hut-grid-2" : "")">
     <!-- Left Column: Schedule, Countdowns, Dinner -->
+    @if (hasLeft)
+    {
     <div style="display: flex; flex-direction: column; gap: 18px;">
         @if (widgets.ShowSchedule)
         {
@@ -152,13 +177,6 @@
         }
 
         <!-- Countdowns -->
-        @{
-            var countdowns = App.State.Events
-                .Where(e => e.ShowCountdown && e.StartLocal.Date >= DateTime.Today)
-                .Where(e => _selectedMemberId is null || e.MemberId == _selectedMemberId || e.MemberId is null)
-                .OrderBy(e => e.StartLocal)
-                .ToList();
-        }
         @if (widgets.ShowCountdowns && countdowns.Count > 0)
         {
             <section class="hut-card">
@@ -218,8 +236,11 @@
             </section>
         }
     </div>
+    }
 
     <!-- Right Column: Quick Chores, Kitchen Timers, Routines, Birthdays, Pings, Pinned Notes -->
+    @if (hasRight)
+    {
     <div style="display: flex; flex-direction: column; gap: 18px;">
         @if (widgets.ShowChores)
         {
@@ -392,7 +413,9 @@
             </section>
         }
     </div>
+    }
 </div>
+}
 
 @if (_showCustomizeModal)
 {

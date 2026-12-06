@@ -253,6 +253,18 @@ else
     </div>
 }
 
+@if (!string.IsNullOrWhiteSpace(_notEnoughPopupText))
+{
+    <div class="hut-modal-backdrop" @onclick="() => _notEnoughPopupText = null">
+        <div class="hut-modal" style="max-width: 420px; text-align: center;" @onclick:stopPropagation="true">
+            <div style="font-size: 3rem;">@App.ThemePack.CurrencyIcon</div>
+            <h2 style="margin: 8px 0 6px;">Not Enough @App.ThemePack.CurrencyName Yet!</h2>
+            <p class="hut-muted" style="font-size: 1rem;">@_notEnoughPopupText</p>
+            <button type="button" class="hut-btn hut-btn-primary" style="margin-top: 10px;" @onclick="() => _notEnoughPopupText = null">Got it! 💪</button>
+        </div>
+    </div>
+}
+
 @if (_showNewChore)
 {
     <div class="hut-modal-backdrop" @onclick="() => _showNewChore = false">
@@ -317,6 +329,7 @@ else
     private readonly HashSet<Guid> _slidingIds = [];
     private Guid? _selectedKidId;
     private string? _rewardMessage;
+    private string? _notEnoughPopupText;
     private bool _parentRewardsUnlocked;
     private bool _showParentPinPrompt;
     private string _parentPinInput = string.Empty;
@@ -444,9 +457,15 @@ else
         var kid = App.GetMember(_selectedKidId) ?? App.State.Members.FirstOrDefault(m => m.Role == MemberRole.Kid);
         if (kid is null) return;
         var ok = await App.RedeemRewardAsync(kid, reward);
-        _rewardMessage = ok
-            ? $"🎉 {kid.Name} redeemed \"{reward.Title}\"!"
-            : $"{kid.Name} needs {reward.StarCost - kid.StarsBalance} more stars for \"{reward.Title}\".";
+        if (ok)
+        {
+            _rewardMessage = $"🎉 {kid.Name} redeemed \"{reward.Title}\"!";
+        }
+        else
+        {
+            var needed = reward.StarCost - kid.StarsBalance;
+            _notEnoughPopupText = $"{kid.Name} has {kid.StarsBalance} {App.ThemePack.CurrencyName} and needs {needed} more to unlock \"{reward.Title}\". Complete a few more chores to earn them!";
+        }
     }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);

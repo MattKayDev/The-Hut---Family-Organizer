@@ -23,6 +23,7 @@ public static class DemoDataFactory
             Avatar = "🧔",
             ColorHex = "#3B82F6",
             Role = MemberRole.Parent,
+            IsOwner = true,
             PersonalPin = "1111",
             StarsBalance = 0
         };
