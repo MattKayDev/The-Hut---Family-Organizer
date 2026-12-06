@@ -164,6 +164,30 @@ window.hutInterop = (() => {
                     osc.stop(ctx.currentTime + i * 0.11 + 0.36);
                 });
             } catch { }
+        },
+        startVoiceInput: (dotNetRef) => {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) return false;
+            try {
+                const rec = new SpeechRec();
+                rec.lang = navigator.language || 'en-GB';
+                rec.interimResults = false;
+                rec.maxAlternatives = 1;
+                rec.onresult = (e) => {
+                    const transcript = e.results?.[0]?.[0]?.transcript || '';
+                    dotNetRef.invokeMethodAsync('OnVoiceTranscript', transcript);
+                };
+                rec.onerror = () => {
+                    dotNetRef.invokeMethodAsync('OnVoiceEnded');
+                };
+                rec.onend = () => {
+                    dotNetRef.invokeMethodAsync('OnVoiceEnded');
+                };
+                rec.start();
+                return true;
+            } catch {
+                return false;
+            }
         }
     };
 })();

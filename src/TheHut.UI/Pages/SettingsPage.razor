@@ -153,7 +153,11 @@
                     </label>
                     <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
                         <input type="checkbox" checked="@f.EnableMagicImport" @onchange="e => ToggleFeatureAsync(x => x.EnableMagicImport = e.Value is true)" />
-                        ✨ Magic Import (Extract Calendar Events &amp; Groceries from Text)
+                        ✨ Magic Import (Extract Calendar Events &amp; Groceries from Text / Flyer Photos)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableFamilyAssistant" @onchange="e => ToggleFeatureAsync(x => x.EnableFamilyAssistant = e.Value is true)" />
+                        🤖 Family AI Assistant ("Ask Hut" — Gemini / Local Ollama + Voice)
                     </label>
                 </div>
 
@@ -301,28 +305,31 @@
                     Tip: You can link Tapo devices into Home Assistant today, or connect them directly over your local LAN once <strong>TheHut.Server</strong> is deployed on CasaOS.
                 </p>
 
-                <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">✨ Magic Import AI Provider (Gemini or Optional Local LLM)</h3>
+                <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">✨ AI Assistant &amp; Magic Import Provider (Gemini or Optional Local LLM)</h3>
                 <div class="hut-field">
                     <label>AI Provider</label>
                     <select class="hut-select" @bind="App.State.Settings.MagicImportProvider">
-                        <option value="@MagicImportProvider.Gemini">✨ Google Gemini (Recommended — supports text &amp; flyer photos)</option>
+                        <option value="@MagicImportProvider.Gemini">✨ Google Gemini (Recommended — supports chat, voice &amp; flyer photos)</option>
                         <option value="@MagicImportProvider.LocalOllama">🦙 Local LLM / Ollama (Optional self-hosted)</option>
-                        <option value="@MagicImportProvider.BuiltInOffline">⚡ Built-In Offline Parser (No API key)</option>
+                        <option value="@MagicImportProvider.BuiltInOffline">⚡ Built-In Offline Helper (No API key)</option>
                     </select>
                 </div>
 
                 @if (App.State.Settings.MagicImportProvider == MagicImportProvider.Gemini)
                 {
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
-                        <div class="hut-field">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
+                        <div class="hut-field" style="margin-bottom: 0;">
                             <label>Gemini API Key</label>
                             <input class="hut-input" type="password" @bind="App.State.Settings.GeminiApiKey" placeholder="AIza..." />
                         </div>
-                        <div class="hut-field">
+                        <div class="hut-field" style="margin-bottom: 0;">
                             <label>Gemini Model</label>
                             <input class="hut-input" @bind="App.State.Settings.GeminiModel" placeholder="gemini-2.5-flash" />
                         </div>
                     </div>
+                    <p class="hut-muted" style="margin-top: 0; margin-bottom: 16px; font-size: 0.82rem;">
+                        No Google login required in The Hut — create a free API key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color: var(--hut-accent);">Google AI Studio</a> and paste it above.
+                    </p>
                 }
                 else if (App.State.Settings.MagicImportProvider == MagicImportProvider.LocalOllama)
                 {

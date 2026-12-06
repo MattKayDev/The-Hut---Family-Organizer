@@ -1,0 +1,410 @@
+@using System.Net.Http.Json
+@using System.Text.Json
+@using System.Text.RegularExpressions
+@implements IDisposable
+@inject HutAppState App
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+@if (App.IsAssistantOpen)
+{
+    var provider = App.State.Settings.MagicImportProvider;
+    var hasGeminiKey = !string.IsNullOrWhiteSpace(App.State.Settings.GeminiApiKey);
+
+    <div class="hut-modal-backdrop" @onclick="CloseModal">
+        <div class="hut-modal" style="max-width: 640px; display: flex; flex-direction: column; gap: 12px;" @onclick:stopPropagation="true">
+            <div class="hut-card-header" style="margin-bottom: 0;">
+                <h2 class="hut-card-title">✨ @App.State.Settings.HouseholdName Assistant</h2>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <span class="hut-badge">
+                        @(provider switch
+                        {
+                            MagicImportProvider.Gemini when hasGeminiKey => $"✨ Gemini ({App.State.Settings.GeminiModel})",
+                            MagicImportProvider.Gemini => "⚡ Built-In (add Gemini key in Settings)",
+                            MagicImportProvider.LocalOllama => $"🦙 Ollama ({App.State.Settings.LocalLlmModel})",
+                            _ => "⚡ Built-In Helper"
+                        })
+                    </span>
+                    <a class="hut-btn hut-btn-sm" href="settings" @onclick="CloseModal" style="text-decoration: none;">⚙️ API Key</a>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick="CloseModal">✕</button>
+                </div>
+            </div>
+
+            <!-- Quick Prompt Suggestions -->
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="hut-btn hut-btn-sm" @onclick='() => SendPromptAsync("What is on our schedule today?")'>📅 What's on today?</button>
+                <button type="button" class="hut-btn hut-btn-sm" @onclick='() => SendPromptAsync("Suggest 3 quick 20-minute family dinners")'>🍽️ Dinner ideas</button>
+                <button type="button" class="hut-btn hut-btn-sm" @onclick='() => SendPromptAsync("Add milk, eggs, and bread to the grocery list")'>🛒 Add groceries</button>
+                <button type="button" class="hut-btn hut-btn-sm" @onclick='() => SendPromptAsync("Start a 10 minute pasta timer")'>⏱️ 10m timer</button>
+            </div>
+
+            <!-- Chat History -->
+            <div style="max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 2px;">
+                @foreach (var msg in _messages)
+                {
+                    <div style="align-self: @(msg.IsUser ? "flex-end" : "flex-start");
+                                max-width: 88%;
+                                padding: 12px 15px;
+                                border-radius: 16px;
+                                background: @(msg.IsUser ? "var(--hut-accent)" : "var(--hut-bg)");
+                                color: @(msg.IsUser ? "#FFFFFF" : "var(--hut-text)");
+                                border: @(msg.IsUser ? "none" : "1px solid var(--hut-border)");">
+                        <div style="white-space: pre-wrap; font-weight: @(msg.IsUser ? "700" : "500"); line-height: 1.45;">@msg.Text</div>
+                        @if (!string.IsNullOrWhiteSpace(msg.ActionSummary))
+                        {
+                            <div style="margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--hut-sage) 20%, transparent); color: var(--hut-sage); font-weight: 800; font-size: 0.82rem;">
+                                ✓ @msg.ActionSummary
+                            </div>
+                        }
+                        @if (!msg.IsUser)
+                        {
+                            <div style="margin-top: 6px;">
+                                <button type="button" class="hut-btn hut-btn-sm" style="min-height: 28px; padding: 2px 8px; font-size: 0.75rem;"
+                                        @onclick="() => SpeakAsync(msg.Text)">
+                                    🔊 Read aloud
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (_isThinking)
+                {
+                    <div class="hut-muted" style="font-style: italic;">✨ Thinking...</div>
+                }
+            </div>
+
+            <!-- Input Row -->
+            <div style="display: flex; gap: 8px;">
+                <button type="button"
+                        class="hut-btn @(_isListening ? "hut-btn-primary" : "")"
+                        title="Speak your request"
+                        @onclick="StartVoiceAsync">
+                    @(_isListening ? "🎙️..." : "🎤")
+                </button>
+                <input class="hut-input"
+                       placeholder="Ask anything, add groceries, set a timer, or plan dinner..."
+                       @bind="_input"
+                       @onkeydown="HandleKeyDownAsync" />
+                <button type="button" class="hut-btn hut-btn-primary" disabled="@_isThinking" @onclick="() => SendPromptAsync(_input)">Send</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private record ChatMessage(bool IsUser, string Text, string? ActionSummary = null);
+
+    private readonly List<ChatMessage> _messages =
+    [
+        new(false, "Hi! I'm your family assistant. Ask about today's schedule, get dinner ideas, add items to your grocery list, or start a kitchen timer. (Private PIN-locked gift ideas are always kept secret from me!)")
+    ];
+
+    private string _input = string.Empty;
+    private bool _isThinking;
+    private bool _isListening;
+    private DotNetObjectReference<AssistantModal>? _dotNetRef;
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !_isThinking)
+            await SendPromptAsync(_input);
+    }
+
+    private async Task StartVoiceAsync()
+    {
+        _dotNetRef ??= DotNetObjectReference.Create(this);
+        _isListening = await JS.InvokeAsync<bool>("hutInterop.startVoiceInput", _dotNetRef);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnVoiceTranscript(string transcript)
+    {
+        _isListening = false;
+        if (!string.IsNullOrWhiteSpace(transcript))
+        {
+            _input = transcript;
+            await SendPromptAsync(transcript);
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void OnVoiceEnded()
+    {
+        _isListening = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SpeakAsync(string text)
+    {
+        try { await JS.InvokeAsync<bool>("hutInterop.speakText", text); } catch { }
+    }
+
+    private async Task SendPromptAsync(string prompt)
+    {
+        var q = prompt?.Trim();
+        if (string.IsNullOrWhiteSpace(q) || _isThinking) return;
+
+        _input = string.Empty;
+        _messages.Add(new ChatMessage(true, q));
+        _isThinking = true;
+        StateHasChanged();
+
+        try
+        {
+            var settings = App.State.Settings;
+            if (settings.MagicImportProvider == MagicImportProvider.Gemini && !string.IsNullOrWhiteSpace(settings.GeminiApiKey))
+            {
+                await AskGeminiAsync(q, settings.GeminiApiKey, settings.GeminiModel);
+            }
+            else if (settings.MagicImportProvider == MagicImportProvider.LocalOllama && !string.IsNullOrWhiteSpace(settings.LocalLlmUrl))
+            {
+                await AskOllamaAsync(q, settings.LocalLlmUrl, settings.LocalLlmModel);
+            }
+            else
+            {
+                await HandleOfflineBuiltInAsync(q);
+            }
+        }
+        catch (Exception ex)
+        {
+            var fallback = await HandleOfflineBuiltInAsync(q, suppressDefaultMessage: true);
+            if (!fallback)
+            {
+                _messages.Add(new ChatMessage(false, $"I couldn't reach the AI provider ({ex.Message}). Check your API key or network in Settings → Integrations."));
+            }
+        }
+        finally
+        {
+            _isThinking = false;
+            StateHasChanged();
+        }
+    }
+
+    private string BuildHouseholdContext()
+    {
+        var today = DateTime.Today;
+        var todayDate = DateOnly.FromDateTime(today);
+        var events = App.State.Events
+            .Where(e => e.StartLocal.Date >= today && e.StartLocal.Date <= today.AddDays(7))
+            .OrderBy(e => e.StartLocal)
+            .Select(e => $"{e.StartLocal:ddd d MMM HH:mm} - {e.Title}");
+        var chores = App.State.Chores
+            .Where(c => !c.IsCompletedForCycle)
+            .Select(c => c.Title);
+        var groceries = App.State.ListItems
+            .Where(x => x.ListType == SharedListType.Grocery && !x.IsChecked)
+            .Select(x => x.Title);
+        var dinner = App.State.Meals.FirstOrDefault(m => m.Date == todayDate && m.Slot == MealSlot.Dinner)?.Title ?? "Not planned";
+        var weather = App.Weather is null ? "Unknown" : $"{App.Weather.TemperatureC}°C, {App.Weather.Summary}";
+
+        return $$"""
+        You are the friendly family organizer assistant for "{{App.State.Settings.HouseholdName}}".
+        Today is {{DateTime.Now:dddd, d MMMM yyyy, HH:mm}}.
+        Weather: {{weather}}.
+        Tonight's dinner: {{dinner}}.
+        Upcoming events (next 7 days): {{string.Join("; ", events)}}.
+        Remaining chores: {{string.Join(", ", chores)}}.
+        Current grocery list: {{string.Join(", ", groceries)}}.
+
+        Always respond with strictly valid JSON matching this schema:
+        {
+          "reply": "Friendly, concise answer for the family",
+          "action": null OR {
+            "type": "add_grocery" | "start_timer" | "add_event" | "set_dinner",
+            "items": ["item1"],
+            "title": "event or dinner title",
+            "startIso": "yyyy-MM-ddTHH:mm",
+            "minutes": 10,
+            "label": "timer label"
+          }
+        }
+        """;
+    }
+
+    private async Task AskGeminiAsync(string userQuery, string apiKey, string model)
+    {
+        var url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+        var payload = new
+        {
+            contents = new[]
+            {
+                new { parts = new[] { new { text = $"{BuildHouseholdContext()}\n\nFamily member asks: {userQuery}" } } }
+            },
+            generationConfig = new { responseMimeType = "application/json" }
+        };
+
+        using var resp = await Http.PostAsJsonAsync(url, payload);
+        resp.EnsureSuccessStatusCode();
+        using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync());
+        var text = doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString() ?? "{}";
+        await ApplyStructuredAssistantResponseAsync(text);
+    }
+
+    private async Task AskOllamaAsync(string baseUrl, string urlOrBase, string model)
+    {
+        var url = $"{urlOrBase.TrimEnd('/')}/api/generate";
+        var payload = new
+        {
+            model,
+            prompt = $"{BuildHouseholdContext()}\n\nFamily member asks: {baseUrl}",
+            format = "json",
+            stream = false
+        };
+
+        using var resp = await Http.PostAsJsonAsync(url, payload);
+        resp.EnsureSuccessStatusCode();
+        using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync());
+        var text = doc.RootElement.GetProperty("response").GetString() ?? "{}";
+        await ApplyStructuredAssistantResponseAsync(text);
+    }
+
+    private async Task ApplyStructuredAssistantResponseAsync(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var reply = doc.RootElement.TryGetProperty("reply", out var r) ? r.GetString() ?? "Done!" : "Done!";
+        string? actionSummary = null;
+
+        if (doc.RootElement.TryGetProperty("action", out var act) && act.ValueKind == JsonValueKind.Object)
+        {
+            var type = act.TryGetProperty("type", out var tp) ? tp.GetString() : null;
+            if (type == "add_grocery" && act.TryGetProperty("items", out var items))
+            {
+                var added = new List<string>();
+                foreach (var it in items.EnumerateArray())
+                {
+                    var name = it.GetString()?.Trim();
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+                    App.State.ListItems.Add(new SharedListItem
+                    {
+                        HouseholdId = App.State.Household.Id,
+                        ListType = SharedListType.Grocery,
+                        Category = "Assistant",
+                        Title = name
+                    });
+                    added.Add(name);
+                }
+                if (added.Count > 0)
+                {
+                    await App.SaveAsync();
+                    actionSummary = $"Added to Grocery List: {string.Join(", ", added)}";
+                }
+            }
+            else if (type == "start_timer")
+            {
+                var mins = act.TryGetProperty("minutes", out var m) && m.TryGetInt32(out var mv) ? mv : 10;
+                var label = act.TryGetProperty("label", out var l) ? l.GetString() ?? "Timer" : "Timer";
+                App.AddTimer(label, mins);
+                actionSummary = $"Started {mins}-minute timer ({label})";
+            }
+            else if (type == "add_event")
+            {
+                var title = act.TryGetProperty("title", out var t) ? t.GetString() ?? "New Event" : "New Event";
+                var startStr = act.TryGetProperty("startIso", out var s) ? s.GetString() : null;
+                var start = DateTime.TryParse(startStr, out var dt) ? dt : DateTime.Today.AddDays(1).AddHours(9);
+                App.State.Events.Add(new CalendarEvent
+                {
+                    HouseholdId = App.State.Household.Id,
+                    Title = title,
+                    StartLocal = start,
+                    EndLocal = start.AddHours(1)
+                });
+                await App.SaveAsync();
+                actionSummary = $"Added event: {title} ({start:ddd d MMM HH:mm})";
+            }
+            else if (type == "set_dinner")
+            {
+                var title = act.TryGetProperty("title", out var t) ? t.GetString() ?? "Dinner" : "Dinner";
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                App.State.Meals.RemoveAll(m => m.Date == today && m.Slot == MealSlot.Dinner);
+                App.State.Meals.Add(new MealEntry { HouseholdId = App.State.Household.Id, Date = today, Slot = MealSlot.Dinner, Title = title });
+                await App.SaveAsync();
+                actionSummary = $"Set tonight's dinner to {title}";
+            }
+        }
+
+        _messages.Add(new ChatMessage(false, reply, actionSummary));
+    }
+
+    private async Task<bool> HandleOfflineBuiltInAsync(string q, bool suppressDefaultMessage = false)
+    {
+        var lower = q.ToLowerInvariant();
+
+        // Start a timer
+        var timerMatch = Regex.Match(lower, @"(\d+)\s*(?:min|minute|minutes|m)\b");
+        if (lower.Contains("timer") && timerMatch.Success)
+        {
+            var mins = int.Parse(timerMatch.Groups[1].Value);
+            var label = lower.Contains("pasta") ? "Pasta" : lower.Contains("oven") ? "Oven" : "Timer";
+            App.AddTimer(label, mins);
+            _messages.Add(new ChatMessage(false, $"Got it! Your {mins}-minute {label} timer is running.", $"Started {mins}m {label} timer"));
+            return true;
+        }
+
+        // Add groceries
+        if (lower.Contains("add ") && (lower.Contains("grocer") || lower.Contains("shopping") || lower.Contains("list")))
+        {
+            var cleaned = Regex.Replace(q, @"(?i)^add\s+", "");
+            cleaned = Regex.Replace(cleaned, @"(?i)\s+to\s+(the\s+)?(grocery|shopping)(\s+list)?\.?$", "");
+            var items = Regex.Split(cleaned, @",|\band\b", RegexOptions.IgnoreCase)
+                .Select(s => s.Trim(' ', '.'))
+                .Where(s => s.Length > 1)
+                .ToList();
+
+            foreach (var item in items)
+            {
+                App.State.ListItems.Add(new SharedListItem
+                {
+                    HouseholdId = App.State.Household.Id,
+                    ListType = SharedListType.Grocery,
+                    Category = "Assistant",
+                    Title = item
+                });
+            }
+            if (items.Count > 0)
+            {
+                await App.SaveAsync();
+                _messages.Add(new ChatMessage(false, "I've added those straight to your shared Grocery List!", $"Added: {string.Join(", ", items)}"));
+                return true;
+            }
+        }
+
+        // Schedule query
+        if (lower.Contains("schedule") || lower.Contains("today") || lower.Contains("event"))
+        {
+            var todayEvents = App.State.Events.Where(e => e.StartLocal.Date == DateTime.Today).OrderBy(e => e.StartLocal).ToList();
+            var text = todayEvents.Count == 0
+                ? "Your calendar is completely clear today! 🌿"
+                : "Here's what's on today:\n" + string.Join("\n", todayEvents.Select(e => $"• {e.StartLocal:HH:mm} — {e.Title}"));
+            _messages.Add(new ChatMessage(false, text));
+            return true;
+        }
+
+        // Dinner ideas
+        if (lower.Contains("dinner") || lower.Contains("meal"))
+        {
+            var picks = App.State.MealFavorites.Take(3).Select(m => $"• {m.Title} ({m.Tag})");
+            _messages.Add(new ChatMessage(false, "Here are 3 family favorites from your vault:\n" + string.Join("\n", picks) + "\n\nAdd your free Gemini API key in Settings → Integrations for custom AI recipes & full conversational replies!"));
+            return true;
+        }
+
+        if (!suppressDefaultMessage)
+        {
+            _messages.Add(new ChatMessage(false, "I'm running in Built-In Helper mode right now! I can check today's schedule, add groceries, or start timers immediately. Add a free Google Gemini API key (or optional Local Ollama URL) in Settings → Integrations for full AI conversations!"));
+        }
+        return false;
+    }
+
+    private void CloseModal() => App.SetAssistant(false);
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        App.Changed -= OnChanged;
+        _dotNetRef?.Dispose();
+    }
+}

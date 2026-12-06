@@ -95,6 +95,15 @@ try {
     await page.getByRole('button', { name: /Import 2 Items/ }).click();
     await page.getByRole('button', { name: '✕ Close' }).click();
 
+    // Family AI Assistant ("Ask Hut"): starts a timer & adds groceries
+    await page.getByRole('button', { name: '✨ Ask Hut' }).click();
+    await page.waitForSelector('text=Assistant');
+    await page.getByRole('button', { name: '⏱️ 10m timer' }).click();
+    await page.waitForSelector('text=Started 10m Pasta timer');
+    await page.getByRole('button', { name: '🛒 Add groceries' }).click();
+    await page.waitForSelector('text=Added: milk, eggs, bread');
+    await page.locator('.hut-modal button:has-text("✕")').click();
+
     // Per-Person PIN-Locked Gift Vault: Matt (1111) sees Matt's secret gift for Sarah, NOT Sarah's secret gift for Matt
     await page.getByRole('button', { name: '🎁 Private Gift Vault (PIN)' }).click();
     await page.getByPlaceholder('Enter PIN').fill('1111');

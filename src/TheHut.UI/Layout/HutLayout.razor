@@ -80,6 +80,15 @@
                     </span>
                 }
 
+                @if (App.State.Settings.Features.EnableFamilyAssistant)
+                {
+                    <button type="button" class="hut-pill hut-pill-btn"
+                            style="background: var(--hut-accent); color: #fff; border-color: transparent;"
+                            @onclick="() => App.SetAssistant(true)" title="Ask The Hut AI Assistant">
+                        ✨ Ask Hut
+                    </button>
+                }
+
                 @if (App.State.Settings.Features.EnableMorningBriefing)
                 {
                     <button type="button" class="hut-pill hut-pill-btn" @onclick="App.SpeakMorningBriefingAsync" title="Play Spoken Morning Briefing">
@@ -158,6 +167,7 @@
 <MagicImportModal />
 <RoutineModeOverlay />
 <DoorbellAlertOverlay />
+<AssistantModal />
 
 @code {
     private DateTime _now = DateTime.Now;
