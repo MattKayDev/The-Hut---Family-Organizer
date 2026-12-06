@@ -234,9 +234,18 @@ else
 
                 <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; margin-top: 10px; cursor: pointer;">
                     <input type="checkbox" checked="@App.State.Settings.KeepScreenAwake" @onchange="OnWakeLockToggleAsync" />
-                    Keep Screen Awake (Screen Wake Lock API)
+                    Keep Screen Awake (24/7 Wall Tablet)
                     <span class="hut-badge">@(App.WakeLockActive ? "Active" : "Standby")</span>
                 </label>
+
+                @if (App.Kiosk.IsSupported)
+                {
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; margin-top: 12px; cursor: pointer;">
+                        <input type="checkbox" checked="@App.State.Settings.AndroidKioskModeEnabled" @onchange="OnAndroidKioskToggleAsync" />
+                        📱 Android Immersive Kiosk Mode (Hide Home, Back &amp; Notification Bars)
+                        <span class="hut-badge">@(App.Kiosk.IsKioskEnabled ? "Fullscreen Kiosk" : "Normal")</span>
+                    </label>
+                }
 
                 <div style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap;">
                     <button type="button" class="hut-btn" @onclick="App.OpenScreensaver">🖼️ Test Photo Frame Now</button>
@@ -588,6 +597,15 @@ else
         App.State.Settings.KeepScreenAwake = e.Value is true;
         await App.SaveAsync();
         _statusMsg = App.State.Settings.KeepScreenAwake ? "Keep Screen Awake enabled." : "Keep Screen Awake disabled.";
+    }
+
+    private async Task OnAndroidKioskToggleAsync(ChangeEventArgs e)
+    {
+        App.State.Settings.AndroidKioskModeEnabled = e.Value is true;
+        await App.SaveAsync();
+        _statusMsg = App.State.Settings.AndroidKioskModeEnabled
+            ? "Android Immersive Kiosk Mode enabled (system bars hidden)."
+            : "Android Kiosk Mode disabled (system bars restored).";
     }
 
     private async Task AddMemberAsync()

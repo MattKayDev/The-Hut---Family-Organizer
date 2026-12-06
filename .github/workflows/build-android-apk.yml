@@ -1,0 +1,79 @@
+name: Build Android APK (The Hut MAUI Hybrid)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/TheHut.Shared/**"
+      - "src/TheHut.UI/**"
+      - "src/TheHut.Maui/**"
+      - ".github/workflows/build-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install MAUI Android Workload
+        run: dotnet workload install maui-android
+
+      - name: Generate Ephemeral Signing Keystore (for Tablet Sideloading)
+        run: |
+          keytool -genkey -v \
+            -keystore thehut.keystore \
+            -alias thehut \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass thehutpass -keypass thehutpass \
+            -dname "CN=The Hut, O=MattKayDev, C=GB"
+
+      - name: Publish Signed Android APK
+        run: |
+          dotnet publish src/TheHut.Maui/TheHut.Maui.csproj \
+            -f net10.0-android \
+            -c Release \
+            -o artifacts/android \
+            -p:AndroidPackageFormat=apk \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore=$GITHUB_WORKSPACE/thehut.keystore \
+            -p:AndroidSigningKeyAlias=thehut \
+            -p:AndroidSigningKeyPass=thehutpass \
+            -p:AndroidSigningStorePass=thehutpass \
+            --nologo
+          ls -la artifacts/android
+
+      - name: Rename APK for Clean Download
+        run: |
+          SIGNED_APK=$(ls artifacts/android/*-Signed.apk | head -n 1)
+          cp "$SIGNED_APK" artifacts/android/TheHut-Android-Latest.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheHut-Android-APK
+          path: artifacts/android/TheHut-Android-Latest.apk
+
+      - name: Publish / Update Latest Android Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "The Hut — Latest Android Tablet APK"
+          body: |
+            Automated `.NET 10 MAUI Blazor Hybrid` Android build of **The Hut - Family Organizer**.
+
+            ### How to Install on Your Android Tablet
+            1. Download **`TheHut-Android-Latest.apk`** below directly on your tablet.
+            2. Tap the downloaded APK and allow **"Install unknown apps"** if prompted.
+            3. Open **The Hut** — **Android Immersive Kiosk Mode** (hiding Home, Back & Notification bars + keeping the screen awake) is enabled by default and can be toggled in **Settings → Display & Kiosk**.
+          files: artifacts/android/TheHut-Android-Latest.apk
+          make_latest: true

@@ -275,6 +275,7 @@ public class HutSettings
     public HutThemeMode Theme { get; set; } = HutThemeMode.Warm;
     public bool EnableSeasonalEffects { get; set; } = true;
     public bool KeepScreenAwake { get; set; } = true;
+    public bool AndroidKioskModeEnabled { get; set; } = true;
     public int ScreensaverIdleMinutes { get; set; } = 5;
     public int PollingIntervalSeconds { get; set; } = 300;
     public bool VacationModeEnabled { get; set; }

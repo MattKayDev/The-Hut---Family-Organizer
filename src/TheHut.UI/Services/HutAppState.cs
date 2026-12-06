@@ -11,6 +11,9 @@ public class HutAppState : IAsyncDisposable
     private readonly IHutDataStore _store;
     private readonly IJSRuntime _js;
     private readonly HttpClient _http;
+    private readonly IKioskModeService _kiosk;
+
+    public IKioskModeService Kiosk => _kiosk;
 
     private CancellationTokenSource? _cts;
     private DotNetObjectReference<HutAppState>? _dotNetRef;
@@ -39,11 +42,12 @@ public class HutAppState : IAsyncDisposable
 
     public event Action? Changed;
 
-    public HutAppState(IHutDataStore store, IJSRuntime js, HttpClient http)
+    public HutAppState(IHutDataStore store, IJSRuntime js, HttpClient http, IKioskModeService? kiosk = null)
     {
         _store = store;
         _js = js;
         _http = http;
+        _kiosk = kiosk ?? new NoOpKioskModeService();
         _store.OnStateChanged += NotifyChanged;
     }
 
@@ -120,6 +124,12 @@ public class HutAppState : IAsyncDisposable
         {
             await _js.InvokeVoidAsync("hutInterop.setTheme", State.Settings.Theme.ToString());
             WakeLockActive = await _js.InvokeAsync<bool>("hutInterop.setWakeLock", State.Settings.KeepScreenAwake);
+            if (_kiosk.IsSupported)
+            {
+                await _kiosk.SetKioskModeAsync(State.Settings.AndroidKioskModeEnabled);
+                await _kiosk.SetKeepScreenOnAsync(State.Settings.KeepScreenAwake);
+                WakeLockActive = State.Settings.KeepScreenAwake;
+            }
             _dotNetRef ??= DotNetObjectReference.Create(this);
             await _js.InvokeVoidAsync("hutInterop.configureIdle", _dotNetRef, State.Settings.ScreensaverIdleMinutes);
         }

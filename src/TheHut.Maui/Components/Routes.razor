@@ -1,0 +1,18 @@
+﻿@using TheHut.UI.Layout
+
+<Router AppAssembly="@typeof(MauiProgram).Assembly"
+        AdditionalAssemblies="new[] { typeof(HutLayout).Assembly }">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(HutLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(HutLayout)">
+            <div class="hut-card" style="text-align: center; padding: 48px;">
+                <div style="font-size: 2.5rem;">🏡</div>
+                <h2>Page not found</h2>
+                <a class="hut-btn hut-btn-primary" href="" style="text-decoration: none;">Back to Today</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>
