@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.StaticFiles;
 using TheHut.Server.Hubs;
 using TheHut.Server.Services;
 using TheHut.Shared.Models;
@@ -17,9 +18,32 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseCors();
-app.UseStaticFiles();
+
+// Ensure all Blazor WASM asset types (.wasm, .dat, .blat, .webmanifest) serve cleanly directly from wwwroot
+var contentTypes = new FileExtensionContentTypeProvider();
+contentTypes.Mappings[".wasm"] = "application/wasm";
+contentTypes.Mappings[".dat"] = "application/octet-stream";
+contentTypes.Mappings[".blat"] = "application/octet-stream";
+contentTypes.Mappings[".dll"] = "application/octet-stream";
+contentTypes.Mappings[".pdb"] = "application/octet-stream";
+contentTypes.Mappings[".webmanifest"] = "application/manifest+json";
+contentTypes.Mappings[".mjs"] = "text/javascript";
+
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = contentTypes,
+    ServeUnknownFileTypes = true,
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+        }
+    }
+});
+
 app.UseRouting();
-app.MapStaticAssets();
 
 app.MapGet("/health", () => Results.Ok(new
 {
