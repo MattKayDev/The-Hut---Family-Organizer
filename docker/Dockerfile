@@ -15,7 +15,10 @@ COPY src/TheHut.UI/ src/TheHut.UI/
 COPY src/TheHut.Client/ src/TheHut.Client/
 COPY src/TheHut.Server/ src/TheHut.Server/
 
-RUN dotnet publish src/TheHut.Server/TheHut.Server.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish src/TheHut.Server/TheHut.Server.csproj -c Release -o /app/publish --no-restore && \
+    dotnet publish src/TheHut.Client/TheHut.Client.csproj -c Release -o /app/client-publish --no-restore && \
+    rm -rf /app/publish/wwwroot && \
+    cp -R /app/client-publish/wwwroot /app/publish/wwwroot
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
