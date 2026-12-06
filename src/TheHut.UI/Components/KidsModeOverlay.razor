@@ -1,0 +1,284 @@
+@implements IDisposable
+@inject HutAppState App
+@inject IJSRuntime JS
+
+@if (App.IsKidsModeActive)
+{
+    var kids = App.State.Members.Where(m => m.Role == MemberRole.Kid).ToList();
+    if (kids.Count == 0) kids = App.State.Members.ToList();
+    var activeKid = kids.FirstOrDefault(k => k.Id == _selectedKidId) ?? kids.FirstOrDefault();
+
+    <div class="hut-kids-overlay">
+        <!-- Top Kids Header -->
+        <header class="hut-kids-header">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                @foreach (var kid in kids)
+                {
+                    var selected = activeKid?.Id == kid.Id;
+                    <button type="button"
+                            class="hut-kids-avatar-btn @(selected ? "active" : "")"
+                            style="border-color: @kid.ColorHex; background: @(selected ? kid.ColorHex : "var(--hut-surface)"); color: @(selected ? "#fff" : "var(--hut-text)");"
+                            @onclick="() => SelectKid(kid)">
+                        <span style="font-size: 1.8rem;">@kid.Avatar</span>
+                        <span>@kid.Name</span>
+                    </button>
+                }
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 10px;">
+                @if (activeKid is not null)
+                {
+                    <div class="hut-pill" style="font-size: 1.15rem; padding: 10px 18px; border: 2px solid var(--hut-amber);">
+                        @App.ThemePack.CurrencyIcon <strong>@activeKid.StarsBalance</strong> @App.ThemePack.CurrencyName
+                    </div>
+                }
+                <button type="button" class="hut-btn hut-btn-sm" @onclick="RequestExit">🔒 Parent Exit</button>
+            </div>
+        </header>
+
+        <!-- Big Visual Tabs -->
+        <div style="display: flex; justify-content: center; gap: 12px; margin: 14px 0 20px; flex-wrap: wrap;">
+            <button type="button" class="hut-btn @(_tab == "chores" ? "hut-btn-primary" : "")" style="font-size: 1.1rem; min-height: 54px; padding: 10px 22px;" @onclick='() => _tab = "chores"'>
+                ✅ My Chores
+            </button>
+            <button type="button" class="hut-btn @(_tab == "routines" ? "hut-btn-primary" : "")" style="font-size: 1.1rem; min-height: 54px; padding: 10px 22px;" @onclick='() => _tab = "routines"'>
+                🎒 Routines
+            </button>
+            <button type="button" class="hut-btn @(_tab == "rewards" ? "hut-btn-primary" : "")" style="font-size: 1.1rem; min-height: 54px; padding: 10px 22px;" @onclick='() => _tab = "rewards"'>
+                🎁 Rewards
+            </button>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(_celebrationText))
+        {
+            <div class="hut-kids-celebration">
+                🎉 @_celebrationText 🌟
+            </div>
+        }
+
+        <div style="max-width: 1100px; width: 100%; margin: 0 auto; flex: 1;">
+            @if (_tab == "chores" && activeKid is not null)
+            {
+                var kidChores = App.State.Chores
+                    .Where(c => c.AssignedMemberId == activeKid.Id || c.AssignedMemberId is null)
+                    .Where(c => !c.IsCompletedForCycle || _slidingIds.Contains(c.Id))
+                    .ToList();
+
+                @if (kidChores.Count == 0)
+                {
+                    <div class="hut-card" style="text-align: center; padding: 48px 24px;">
+                        <div style="font-size: 4.5rem;">🏆🌟🎉</div>
+                        <h1 style="margin: 12px 0 8px;">Amazing Job, @activeKid.Name!</h1>
+                        <p class="hut-muted" style="font-size: 1.15rem;">All your chores are done for today!</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="hut-kids-grid">
+                        @foreach (var chore in kidChores)
+                        {
+                            var isSliding = _slidingIds.Contains(chore.Id);
+                            <button type="button"
+                                    @key="chore.Id"
+                                    class="hut-kids-chore-card @(isSliding ? "hut-sliding-out" : "")"
+                                    style="border-color: @activeKid.ColorHex;"
+                                    @onclick="() => CompleteKidChoreAsync(activeKid, chore)">
+                                <div class="hut-kids-chore-icon">@GetPictureIcon(chore.Title)</div>
+                                <div class="hut-kids-chore-title">@chore.Title</div>
+                                <div class="hut-kids-chore-badge">
+                                    @(isSliding ? "✓ Done!" : (chore.StarReward > 0 ? $"+{chore.StarReward} {App.ThemePack.CurrencyIcon}" : "Tap when done!"))
+                                </div>
+                            </button>
+                        }
+                    </div>
+                }
+            }
+            else if (_tab == "routines")
+            {
+                <div class="hut-kids-grid">
+                    @foreach (var r in App.State.Routines)
+                    {
+                        <button type="button"
+                                class="hut-kids-chore-card"
+                                style="border-color: var(--hut-accent);"
+                                @onclick="() => App.StartRoutine(r)">
+                            <div class="hut-kids-chore-icon">@r.Icon</div>
+                            <div class="hut-kids-chore-title">@r.Title</div>
+                            <div class="hut-kids-chore-badge">▶ Start (@(r.TargetMinutes) mins)</div>
+                        </button>
+                    }
+                </div>
+            }
+            else if (_tab == "rewards" && activeKid is not null)
+            {
+                <div class="hut-kids-grid">
+                    @foreach (var reward in App.State.Rewards)
+                    {
+                        var pct = Math.Min(100, (int)Math.Round(activeKid.StarsBalance * 100.0 / Math.Max(1, reward.StarCost)));
+                        var canAfford = activeKid.StarsBalance >= reward.StarCost;
+                        <div class="hut-kids-chore-card" style="border-color: @(canAfford ? "var(--hut-sage)" : "var(--hut-border)"); cursor: default;">
+                            <div class="hut-kids-chore-icon">@reward.Icon</div>
+                            <div class="hut-kids-chore-title">@reward.Title</div>
+                            <div style="width: 100%;">
+                                <div class="hut-progress-track" style="height: 14px;">
+                                    <div class="hut-progress-fill" style="width: @pct%; background: @(canAfford ? "var(--hut-sage)" : "var(--hut-amber)");"></div>
+                                </div>
+                                <div class="hut-muted" style="font-weight: 800; font-size: 0.92rem;">
+                                    @activeKid.StarsBalance / @reward.StarCost @App.ThemePack.CurrencyIcon
+                                </div>
+                            </div>
+                            @if (canAfford)
+                            {
+                                <button type="button" class="hut-btn hut-btn-sage" style="width: 100%;" @onclick="() => RedeemKidRewardAsync(activeKid, reward)">
+                                    🎉 Claim Reward!
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_showExitPin)
+    {
+        <div class="hut-modal-backdrop" style="z-index: 9999;" @onclick="() => _showExitPin = false">
+            <div class="hut-modal" style="max-width: 400px;" @onclick:stopPropagation="true">
+                <h2 class="hut-card-title" style="margin-bottom: 10px;">🔒 Parent PIN to Exit Kids Mode</h2>
+                <p class="hut-muted" style="margin-top: 0;">Enter any parent's personal PIN (Demo: Matt = <code>1111</code>, Sarah = <code>2222</code>).</p>
+                <div style="display: flex; gap: 8px;">
+                    <input class="hut-input" type="password" inputmode="numeric" maxlength="8" placeholder="Parent PIN"
+                           @bind="_pinInput" @onkeydown="HandleExitPinKeyDown" />
+                    <button type="button" class="hut-btn hut-btn-primary" @onclick="VerifyExitPin">Exit</button>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_pinError))
+                {
+                    <div style="color: var(--hut-danger); font-weight: 700; margin-top: 8px; font-size: 0.85rem;">@_pinError</div>
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private Guid? _selectedKidId;
+    private string _tab = "chores";
+    private string? _celebrationText;
+    private readonly HashSet<Guid> _slidingIds = [];
+    private bool _showExitPin;
+    private string _pinInput = string.Empty;
+    private string? _pinError;
+
+    protected override void OnInitialized()
+    {
+        App.Changed += OnChanged;
+        _selectedKidId = App.State.Members.FirstOrDefault(m => m.Role == MemberRole.Kid)?.Id;
+    }
+
+    private void SelectKid(FamilyMember kid)
+    {
+        _selectedKidId = kid.Id;
+        _celebrationText = null;
+    }
+
+    private async Task CompleteKidChoreAsync(FamilyMember kid, ChoreItem chore)
+    {
+        if (_slidingIds.Contains(chore.Id)) return;
+        _slidingIds.Add(chore.Id);
+        StateHasChanged();
+
+        var praise = chore.StarReward > 0
+            ? $"Yay! Great job {kid.Name}! You earned {chore.StarReward} {App.ThemePack.CurrencyName}!"
+            : $"Awesome job {kid.Name}!";
+        _celebrationText = praise;
+
+        try
+        {
+            await JS.InvokeVoidAsync("hutInterop.playChime");
+            await JS.InvokeAsync<bool>("hutInterop.speakText", praise);
+        }
+        catch { }
+
+        await Task.Delay(370);
+        _slidingIds.Remove(chore.Id);
+
+        if (chore.AssignedMemberId is null)
+            chore.AssignedMemberId = kid.Id;
+
+        await App.ToggleChoreAsync(chore);
+    }
+
+    private async Task RedeemKidRewardAsync(FamilyMember kid, RewardItem reward)
+    {
+        var ok = await App.RedeemRewardAsync(kid, reward);
+        if (ok)
+        {
+            _celebrationText = $"{kid.Name} unlocked {reward.Title}!";
+            try
+            {
+                await JS.InvokeVoidAsync("hutInterop.playChime");
+                await JS.InvokeAsync<bool>("hutInterop.speakText", $"Hooray! {kid.Name} unlocked {reward.Title}!");
+            }
+            catch { }
+        }
+    }
+
+    private void RequestExit()
+    {
+        var hasParentPin = App.State.Members.Any(m => m.Role == MemberRole.Parent && !string.IsNullOrWhiteSpace(m.PersonalPin));
+        if (!hasParentPin)
+        {
+            App.SetKidsMode(false);
+            return;
+        }
+        _pinInput = string.Empty;
+        _pinError = null;
+        _showExitPin = true;
+    }
+
+    private void HandleExitPinKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") VerifyExitPin();
+    }
+
+    private void VerifyExitPin()
+    {
+        var pin = _pinInput.Trim();
+        var validParent = App.State.Members.Any(m =>
+            m.Role == MemberRole.Parent &&
+            !string.IsNullOrWhiteSpace(m.PersonalPin) &&
+            string.Equals(m.PersonalPin, pin, StringComparison.Ordinal));
+
+        if (validParent)
+        {
+            _showExitPin = false;
+            _pinInput = string.Empty;
+            _pinError = null;
+            App.SetKidsMode(false);
+        }
+        else
+        {
+            _pinError = "Incorrect parent PIN.";
+        }
+    }
+
+    private static string GetPictureIcon(string title)
+    {
+        var t = title.ToLowerInvariant();
+        if (t.Contains("bed")) return "🛏️";
+        if (t.Contains("teeth") || t.Contains("brush")) return "🪥";
+        if (t.Contains("toy") || t.Contains("tidy")) return "🧸";
+        if (t.Contains("piano") || t.Contains("music")) return "🎹";
+        if (t.Contains("dish") || t.Contains("plate")) return "🍽️";
+        if (t.Contains("dog") || t.Contains("pet") || t.Contains("cat")) return "🐶";
+        if (t.Contains("book") || t.Contains("read")) return "📚";
+        if (t.Contains("shoe") || t.Contains("coat")) return "👟";
+        if (t.Contains("bag") || t.Contains("backpack")) return "🎒";
+        if (t.Contains("bath") || t.Contains("wash")) return "🛁";
+        if (t.Contains("vacuum") || t.Contains("clean") || t.Contains("wipe")) return "🧹";
+        return "⭐";
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

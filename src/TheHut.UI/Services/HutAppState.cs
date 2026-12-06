@@ -25,6 +25,7 @@ public class HutAppState : IAsyncDisposable
     public bool IsGiftVaultOpen { get; private set; }
     public bool IsMagicImportOpen { get; private set; }
     public bool IsAssistantOpen { get; private set; }
+    public bool IsKidsModeActive { get; private set; }
     public RoutinePreset? ActiveRoutine { get; private set; }
     public SmartDevice? ActiveDoorbellCamera { get; private set; }
     public bool WakeLockActive { get; private set; }
@@ -151,6 +152,7 @@ public class HutAppState : IAsyncDisposable
     public void SetGiftVault(bool open) { IsGiftVaultOpen = open; NotifyChanged(); }
     public void SetMagicImport(bool open) { IsMagicImportOpen = open; NotifyChanged(); }
     public void SetAssistant(bool open) { IsAssistantOpen = open; NotifyChanged(); }
+    public void SetKidsMode(bool active) { IsKidsModeActive = active; NotifyChanged(); }
     public void StartRoutine(RoutinePreset? routine) { ActiveRoutine = routine; NotifyChanged(); }
 
     public async Task TriggerDoorbellAlertAsync(SmartDevice camera)

@@ -1222,3 +1222,104 @@ input[type="checkbox"] {
     cursor: pointer;
     padding: 24px;
 }
+
+/* Kids Mode (Toddler / Early-Reader Friendly Fullscreen Overlay) */
+.hut-kids-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 180;
+    background: var(--hut-bg);
+    color: var(--hut-text);
+    display: flex;
+    flex-direction: column;
+    padding: 18px 22px 28px;
+    overflow-y: auto;
+}
+
+.hut-kids-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.hut-kids-avatar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 3px solid transparent;
+    font-size: 1.15rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: var(--hut-shadow);
+    transition: transform 0.12s ease;
+}
+
+.hut-kids-avatar-btn:active { transform: scale(0.96); }
+
+.hut-kids-celebration {
+    max-width: 680px;
+    width: 100%;
+    margin: 0 auto 18px;
+    padding: 14px 20px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--hut-sage) 22%, var(--hut-surface));
+    border: 2px solid var(--hut-sage);
+    text-align: center;
+    font-size: 1.2rem;
+    font-weight: 800;
+}
+
+.hut-kids-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 18px;
+}
+
+.hut-kids-chore-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 26px 18px;
+    border-radius: 26px;
+    border: 3px solid var(--hut-border);
+    background: var(--hut-surface);
+    color: var(--hut-text);
+    box-shadow: var(--hut-shadow);
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+}
+
+.hut-kids-chore-card:active { transform: scale(0.96); }
+.hut-kids-chore-card.hut-sliding-out {
+    transform: translateX(80px) scale(0.92);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.hut-kids-chore-icon {
+    font-size: 3.8rem;
+    line-height: 1;
+}
+
+.hut-kids-chore-title {
+    font-size: 1.2rem;
+    font-weight: 800;
+}
+
+.hut-kids-chore-badge {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hut-amber) 24%, transparent);
+    font-weight: 800;
+    font-size: 0.95rem;
+}

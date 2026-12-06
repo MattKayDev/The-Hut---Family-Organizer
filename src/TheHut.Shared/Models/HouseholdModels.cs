@@ -252,6 +252,7 @@ public class HutFeatureFlags
     public bool EnableMorningBriefing { get; set; } = true;
     public bool EnableMagicImport { get; set; } = true;
     public bool EnableFamilyAssistant { get; set; } = true;
+    public bool EnableKidsMode { get; set; } = true;
 }
 
 public class HomeWidgetConfig

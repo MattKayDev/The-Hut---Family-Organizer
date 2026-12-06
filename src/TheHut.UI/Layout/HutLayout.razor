@@ -80,6 +80,15 @@
                     </span>
                 }
 
+                @if (App.State.Settings.Features.EnableKidsMode)
+                {
+                    <button type="button" class="hut-pill hut-pill-btn"
+                            style="border-color: var(--hut-sage); color: var(--hut-sage);"
+                            @onclick="() => App.SetKidsMode(true)" title="Open Toddler & Kids Mode">
+                        🧒 Kids Mode
+                    </button>
+                }
+
                 @if (App.State.Settings.Features.EnableFamilyAssistant)
                 {
                     <button type="button" class="hut-pill hut-pill-btn"
@@ -168,6 +177,7 @@
 <RoutineModeOverlay />
 <DoorbellAlertOverlay />
 <AssistantModal />
+<KidsModeOverlay />
 
 @code {
     private DateTime _now = DateTime.Now;

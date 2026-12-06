@@ -95,6 +95,16 @@ try {
     await page.getByRole('button', { name: /Import 2 Items/ }).click();
     await page.getByRole('button', { name: '✕ Close' }).click();
 
+    // Toddler & Kids Mode: open, view picture chores, check Rewards tab & exit with Parent PIN
+    await page.getByRole('button', { name: '🧒 Kids Mode' }).click();
+    await page.waitForSelector('.hut-kids-overlay');
+    await page.getByRole('button', { name: '🎁 Rewards' }).click();
+    await page.waitForSelector('text=Pick Friday Movie');
+    await page.getByRole('button', { name: '🔒 Parent Exit' }).click();
+    await page.getByPlaceholder('Parent PIN').fill('1111');
+    await page.getByRole('button', { name: 'Exit', exact: true }).click();
+    await page.waitForSelector('.hut-kids-overlay', { state: 'detached' });
+
     // Family AI Assistant ("Ask Hut"): starts a timer & adds groceries
     await page.getByRole('button', { name: '✨ Ask Hut' }).click();
     await page.waitForSelector('text=Assistant');

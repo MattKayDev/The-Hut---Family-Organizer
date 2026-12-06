@@ -160,6 +160,10 @@
                         <input type="checkbox" checked="@f.EnableFamilyAssistant" @onchange="e => ToggleFeatureAsync(x => x.EnableFamilyAssistant = e.Value is true)" />
                         🤖 Family AI Assistant ("Ask Hut" — Gemini / Local Ollama + Voice)
                     </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer;">
+                        <input type="checkbox" checked="@f.EnableKidsMode" @onchange="e => ToggleFeatureAsync(x => x.EnableKidsMode = e.Value is true)" />
+                        🧒 Toddler &amp; Kids Mode (Picture Chores, Voice Praise &amp; Parent PIN Exit)
+                    </label>
                 </div>
 
                 <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">📶 Guest Wi-Fi QR Settings</h3>
