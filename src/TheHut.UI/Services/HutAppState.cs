@@ -26,6 +26,8 @@ public class HutAppState : IAsyncDisposable
     public bool IsMagicImportOpen { get; private set; }
     public bool IsAssistantOpen { get; private set; }
     public bool IsKidsModeActive { get; private set; }
+    public bool IsOnboardingOpen { get; private set; }
+    public bool ForceCleanSetupStep { get; private set; }
     public RoutinePreset? ActiveRoutine { get; private set; }
     public SmartDevice? ActiveDoorbellCamera { get; private set; }
     public bool WakeLockActive { get; private set; }
@@ -67,6 +69,8 @@ public class HutAppState : IAsyncDisposable
         if (migrated) await _store.SaveSnapshotAsync(State);
 
         ApplyAutoSeasonalIfEnabled();
+        if (!State.Settings.HasCompletedOnboarding)
+            IsOnboardingOpen = true;
         IsInitialized = true;
 
         await ApplyThemeAndDeviceSettingsAsync();
@@ -153,6 +157,82 @@ public class HutAppState : IAsyncDisposable
     public void SetMagicImport(bool open) { IsMagicImportOpen = open; NotifyChanged(); }
     public void SetAssistant(bool open) { IsAssistantOpen = open; NotifyChanged(); }
     public void SetKidsMode(bool active) { IsKidsModeActive = active; NotifyChanged(); }
+
+    public void OpenExitDemoWizard()
+    {
+        ForceCleanSetupStep = true;
+        IsOnboardingOpen = true;
+        NotifyChanged();
+    }
+
+    public async Task StartDemoModeAsync()
+    {
+        var demo = TheHut.Shared.Services.DemoDataFactory.CreateDemoSnapshot();
+        demo.Settings.IsDemoMode = true;
+        demo.Settings.HasCompletedOnboarding = true;
+        State = demo;
+        ForceCleanSetupStep = false;
+        IsOnboardingOpen = false;
+        await SaveAsync();
+    }
+
+    public async Task StartCleanHouseholdAsync(string householdName, string firstParentName, string firstParentPin, string? secondMemberName, MemberRole secondRole)
+    {
+        var hhId = Guid.NewGuid();
+        var clean = new HutStateSnapshot
+        {
+            Household = new Household { Id = hhId, Name = string.IsNullOrWhiteSpace(householdName) ? "The Hut" : householdName.Trim() },
+            Settings = new HutSettings
+            {
+                HouseholdName = string.IsNullOrWhiteSpace(householdName) ? "The Hut" : householdName.Trim(),
+                IsDemoMode = false,
+                HasCompletedOnboarding = true,
+                Theme = State.Settings.Theme
+            },
+            Rooms =
+            [
+                new Room { HouseholdId = hhId, Name = "Kitchen", Icon = "🍳", ColorHex = "#D97757" },
+                new Room { HouseholdId = hhId, Name = "Living Room", Icon = "🛋️", ColorHex = "#5B8E7D" },
+                new Room { HouseholdId = hhId, Name = "Bedrooms", Icon = "🛏️", ColorHex = "#8B5CF6" }
+            ],
+            Routines = TheHut.Shared.Services.DemoDataFactory.CreateDemoSnapshot().Routines
+        };
+
+        clean.Members.Add(new FamilyMember
+        {
+            HouseholdId = hhId,
+            Name = string.IsNullOrWhiteSpace(firstParentName) ? "Parent" : firstParentName.Trim(),
+            Avatar = "🙂",
+            ColorHex = "#3B82F6",
+            Role = MemberRole.Parent,
+            PersonalPin = string.IsNullOrWhiteSpace(firstParentPin) ? "1111" : firstParentPin.Trim()
+        });
+
+        if (!string.IsNullOrWhiteSpace(secondMemberName))
+        {
+            clean.Members.Add(new FamilyMember
+            {
+                HouseholdId = hhId,
+                Name = secondMemberName.Trim(),
+                Avatar = secondRole == MemberRole.Kid ? "🦊" : "👩",
+                ColorHex = secondRole == MemberRole.Kid ? "#F59E0B" : "#EC4899",
+                Role = secondRole,
+                PersonalPin = secondRole == MemberRole.Parent ? "2222" : null
+            });
+        }
+
+        State = clean;
+        ForceCleanSetupStep = false;
+        IsOnboardingOpen = false;
+        await SaveAsync();
+    }
+
+    public void CloseOnboarding()
+    {
+        ForceCleanSetupStep = false;
+        IsOnboardingOpen = false;
+        NotifyChanged();
+    }
     public void StartRoutine(RoutinePreset? routine) { ActiveRoutine = routine; NotifyChanged(); }
 
     public async Task TriggerDoorbellAlertAsync(SmartDevice camera)

@@ -1,0 +1,148 @@
+@implements IDisposable
+@inject HutAppState App
+
+@if (App.IsOnboardingOpen)
+{
+    var step = App.ForceCleanSetupStep && _step == "choose" ? "setup" : _step;
+
+    <div class="hut-modal-backdrop" style="z-index: 400; background: rgba(15, 12, 10, 0.72);">
+        <div class="hut-modal" style="max-width: 640px; padding: 26px;">
+            @if (step == "choose")
+            {
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <div style="font-size: 3.2rem;">🏡</div>
+                    <h1 style="margin: 6px 0 6px; font-size: 1.6rem;">Welcome to The Hut</h1>
+                    <p class="hut-muted" style="margin: 0;">Your open-source, tablet-first family organizer. How would you like to get started?</p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
+                    <button type="button" class="hut-card" style="text-align: left; cursor: pointer; border: 2px solid var(--hut-accent);" @onclick="StartDemoAsync">
+                        <div style="font-size: 2rem;">🎮</div>
+                        <h3 style="margin: 8px 0 4px;">Try Demo Mode</h3>
+                        <p class="hut-muted" style="margin: 0; font-size: 0.86rem;">
+                            Explore immediately with a sample family, events, chores, meals, smart home &amp; rewards. You can exit Demo Mode anytime!
+                        </p>
+                    </button>
+
+                    <button type="button" class="hut-card" style="text-align: left; cursor: pointer; border: 2px solid var(--hut-sage);" @onclick='() => _step = "setup"'>
+                        <div style="font-size: 2rem;">🚀</div>
+                        <h3 style="margin: 8px 0 4px;">Start My Own Hut</h3>
+                        <p class="hut-muted" style="margin: 0; font-size: 0.86rem;">
+                            Start with a clean household, add your family members, and see a quick step-by-step guide on how everything works.
+                        </p>
+                    </button>
+                </div>
+            }
+            else if (step == "setup")
+            {
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">🏡 Set Up Your Household</h2>
+                    @if (!App.ForceCleanSetupStep)
+                    {
+                        <button type="button" class="hut-btn hut-btn-sm" @onclick='() => _step = "choose"'>← Back</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="hut-btn hut-btn-sm" @onclick="CancelModal">Cancel</button>
+                    }
+                </div>
+
+                <div class="hut-field">
+                    <label>Household Name</label>
+                    <input class="hut-input" @bind="_householdName" placeholder="e.g. The Kay Family Hut" />
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 120px; gap: 10px;">
+                    <div class="hut-field">
+                        <label>First Parent Name</label>
+                        <input class="hut-input" @bind="_parentName" placeholder="e.g. Matt" />
+                    </div>
+                    <div class="hut-field">
+                        <label>Personal PIN</label>
+                        <input class="hut-input" type="password" inputmode="numeric" maxlength="8" @bind="_parentPin" placeholder="1111" />
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 130px; gap: 10px;">
+                    <div class="hut-field">
+                        <label>Add Another Member (optional)</label>
+                        <input class="hut-input" @bind="_secondName" placeholder="Partner or child name" />
+                    </div>
+                    <div class="hut-field">
+                        <label>Role</label>
+                        <select class="hut-select" @bind="_secondRole">
+                            <option value="@MemberRole.Parent">Parent</option>
+                            <option value="@MemberRole.Kid">Kid</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;">
+                    <button type="button" class="hut-btn hut-btn-primary" @onclick='() => _step = "guide"'>Next: Quick How-To Guide →</button>
+                </div>
+            }
+            else if (step == "guide")
+            {
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">📖 Quick Guide — How to Use The Hut</h2>
+                    <button type="button" class="hut-btn hut-btn-sm" @onclick='() => _step = "setup"'>← Back</button>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;">
+                    <div class="hut-row-item" style="border-left-color: var(--hut-accent); margin: 0;">
+                        <span style="font-size: 1.5rem;">🏠</span>
+                        <div><strong>Home Screen:</strong> Tap any family member pill at the top to filter to just their items, or tap <strong>⚙️ Customize Home</strong> (Parent PIN) to pick which cards are shown.</div>
+                    </div>
+                    <div class="hut-row-item" style="border-left-color: var(--hut-sage); margin: 0;">
+                        <span style="font-size: 1.5rem;">✅</span>
+                        <div><strong>Chores &amp; 🧒 Kids Mode:</strong> Tap any chore circle to watch it slide away! Use <strong>🧒 Kids Mode</strong> in the top bar for a toddler-friendly picture board with voice praise &amp; Parent PIN exit.</div>
+                    </div>
+                    <div class="hut-row-item" style="border-left-color: var(--hut-amber); margin: 0;">
+                        <span style="font-size: 1.5rem;">🍽️</span>
+                        <div><strong>Meals, Lists &amp; ✨ Ask Hut:</strong> Plan weekly dinners (or spin the wheel!), push ingredients straight to Groceries, or tap <strong>✨ Ask Hut</strong> to add items, events, or timers with Gemini AI.</div>
+                    </div>
+                    <div class="hut-row-item" style="border-left-color: #8B5CF6; margin: 0;">
+                        <span style="font-size: 1.5rem;">⚙️</span>
+                        <div><strong>Themes, PINs &amp; Integrations:</strong> Open <strong>Settings</strong> to switch themes (Christmas, Wizarding, etc.), set per-person PINs for the Private Gift Vault, and connect Gemini, Immich, or Home Assistant.</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="hut-btn hut-btn-primary" @onclick="FinishCleanSetupAsync">🎉 Launch My Hut</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private string _step = "choose";
+    private string _householdName = "The Hut";
+    private string _parentName = "Matt";
+    private string _parentPin = "1111";
+    private string _secondName = string.Empty;
+    private MemberRole _secondRole = MemberRole.Kid;
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private async Task StartDemoAsync()
+    {
+        _step = "choose";
+        await App.StartDemoModeAsync();
+    }
+
+    private async Task FinishCleanSetupAsync()
+    {
+        _step = "choose";
+        await App.StartCleanHouseholdAsync(_householdName, _parentName, _parentPin, _secondName, _secondRole);
+    }
+
+    private void CancelModal()
+    {
+        _step = "choose";
+        App.CloseOnboarding();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}

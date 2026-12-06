@@ -301,6 +301,7 @@ public class HutSettings
     public string LocalLlmModel { get; set; } = "llama3.2";
     public HutFeatureFlags Features { get; set; } = new();
     public HomeWidgetConfig HomeWidgets { get; set; } = new();
+    public bool HasCompletedOnboarding { get; set; }
     public bool IsDemoMode { get; set; } = true;
 }
 

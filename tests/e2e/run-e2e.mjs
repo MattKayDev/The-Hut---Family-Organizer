@@ -29,10 +29,13 @@ try {
   });
   page.on('pageerror', err => pageErrors.push(err.message));
 
-  await test('App boots cleanly on Tablet viewport (1024x768)', async () => {
+  await test('App boots cleanly on Tablet viewport (1024x768) & shows First-Time Welcome', async () => {
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
     await page.waitForSelector('.hut-shell', { timeout: 20000 });
+    await page.waitForSelector('text=Welcome to The Hut', { timeout: 20000 });
+    await page.getByRole('button', { name: /Try Demo Mode/ }).click();
     await page.waitForSelector('text=Today & Coming Up', { timeout: 20000 });
+    await page.waitForSelector('button:has-text("Exit Demo")');
     const blazorErrVisible = await page.locator('#blazor-error-ui').isVisible();
     assert.equal(blazorErrVisible, false, '#blazor-error-ui should not be visible');
   });

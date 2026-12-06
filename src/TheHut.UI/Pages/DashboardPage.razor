@@ -30,6 +30,18 @@
     </div>
 }
 
+@if (App.State.Settings.IsDemoMode)
+{
+    <div class="hut-banner" style="background: color-mix(in srgb, var(--hut-accent) 12%, var(--hut-surface)); border-color: var(--hut-accent);">
+        <div>
+            🎮 <strong>Demo Mode:</strong> You are exploring The Hut with sample family data.
+        </div>
+        <button type="button" class="hut-btn hut-btn-primary hut-btn-sm" @onclick="App.OpenExitDemoWizard">
+            🚀 Exit Demo &amp; Start My Own Hut
+        </button>
+    </div>
+}
+
 @if (App.IsStandaloneMode && !_hideStandaloneNotice)
 {
     <div class="hut-banner">
