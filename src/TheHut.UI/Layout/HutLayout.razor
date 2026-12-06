@@ -5,33 +5,37 @@
 <div class="hut-shell">
     <aside class="hut-rail">
         <a class="hut-brand" href="">
-            <span class="hut-brand-logo">@GetBrandEmoji()</span>
+            <span class="hut-brand-logo">@App.ThemePack.BrandIcon</span>
             <span class="hut-brand-text">@App.State.Settings.HouseholdName</span>
         </a>
 
         <NavLink class="hut-nav-item" href="" Match="NavLinkMatch.All">
             <span class="hut-nav-icon">🏠</span>
-            <span>Today</span>
+            <span>@App.ThemePack.TodayLabel</span>
         </NavLink>
         <NavLink class="hut-nav-item" href="calendar">
             <span class="hut-nav-icon">📅</span>
-            <span>Calendar</span>
+            <span>@App.ThemePack.CalendarLabel</span>
         </NavLink>
         <NavLink class="hut-nav-item" href="chores">
             <span class="hut-nav-icon">✅</span>
-            <span>Chores</span>
+            <span>@App.ThemePack.ChoresLabel</span>
         </NavLink>
         <NavLink class="hut-nav-item" href="meals">
             <span class="hut-nav-icon">🍽️</span>
-            <span>Meals &amp; Lists</span>
+            <span>@App.ThemePack.MealsLabel</span>
         </NavLink>
         <NavLink class="hut-nav-item" href="corkboard">
             <span class="hut-nav-icon">📌</span>
-            <span>Corkboard</span>
+            <span>@App.ThemePack.CorkboardLabel</span>
+        </NavLink>
+        <NavLink class="hut-nav-item" href="smarthome">
+            <span class="hut-nav-icon">@(App.State.Settings.Theme == HutThemeMode.Wizarding ? "🗺️" : "💡")</span>
+            <span>@App.ThemePack.SmartHomeLabel</span>
         </NavLink>
         <NavLink class="hut-nav-item" href="photos">
             <span class="hut-nav-icon">🖼️</span>
-            <span>Photos</span>
+            <span>@App.ThemePack.PhotosLabel</span>
         </NavLink>
 
         <div style="flex: 1;"></div>
@@ -114,9 +118,9 @@
             <span class="hut-nav-icon">🍽️</span>
             <span>Meals</span>
         </NavLink>
-        <NavLink class="hut-nav-item" href="corkboard">
-            <span class="hut-nav-icon">📌</span>
-            <span>Notes</span>
+        <NavLink class="hut-nav-item" href="smarthome">
+            <span class="hut-nav-icon">@(App.State.Settings.Theme == HutThemeMode.Wizarding ? "🗺️" : "💡")</span>
+            <span>Home</span>
         </NavLink>
         <NavLink class="hut-nav-item" href="settings">
             <span class="hut-nav-icon">⚙️</span>
@@ -155,17 +159,6 @@
         }
         catch (OperationCanceledException) { }
     }
-
-    private string GetBrandEmoji() => App.State.Settings.Theme switch
-    {
-        HutThemeMode.Christmas => "🎅",
-        HutThemeMode.Halloween => "🎃",
-        HutThemeMode.Easter => "🐰",
-        HutThemeMode.Valentines => "💘",
-        HutThemeMode.Summer => "☀️",
-        HutThemeMode.Autumn => "🍁",
-        _ => "🏡"
-    };
 
     private static string FormatSeconds(int total)
     {

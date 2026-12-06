@@ -224,6 +224,71 @@
     --hut-radius: 18px;
 }
 
+/* Proper Wizarding / Hogwarts Parchment Theme */
+[data-theme="wizarding"] {
+    --hut-bg: #EFE5CE;
+    --hut-surface: #F7EFE0;
+    --hut-surface-soft: #E5D6B8;
+    --hut-border: #C4A259;
+    --hut-text: #2B1D12;
+    --hut-text-muted: #6B5239;
+    --hut-accent: #740001;
+    --hut-accent-hover: #5A0001;
+    --hut-sage: #1A472A;
+    --hut-amber: #C9A227;
+    --hut-danger: #8B1E1E;
+    --hut-shadow: 0 6px 22px rgba(43, 29, 18, 0.14);
+    --hut-radius: 12px;
+}
+
+[data-theme="wizarding"] body {
+    background:
+        radial-gradient(circle at 20% 20%, rgba(201, 162, 39, 0.12), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(116, 0, 1, 0.08), transparent 45%),
+        #EFE5CE;
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+}
+
+[data-theme="wizarding"] .hut-card {
+    border: 2px solid var(--hut-border);
+    box-shadow: inset 0 0 0 1px rgba(201, 162, 39, 0.35), var(--hut-shadow);
+}
+
+[data-theme="wizarding"] .hut-brand-logo {
+    background: linear-gradient(135deg, #740001, #AE0001);
+    border: 2px solid #D3A625;
+}
+
+[data-theme="wizarding"] .hut-btn-primary {
+    background: linear-gradient(135deg, #740001, #9A0F12);
+    border: 1px solid #D3A625;
+}
+
+/* Distinct Atmospheric Character for Other Themes */
+[data-theme="christmas"] .hut-card {
+    border: 1.5px solid #356B53;
+    box-shadow: inset 0 1px 0 rgba(244, 201, 93, 0.2), var(--hut-shadow);
+}
+[data-theme="christmas"] .hut-card-title,
+[data-theme="christmas"] .hut-clock {
+    font-family: Georgia, "Palatino Linotype", serif;
+}
+
+[data-theme="halloween"] .hut-card {
+    border: 1.5px solid #523B7A;
+    box-shadow: 0 0 18px rgba(249, 115, 22, 0.08), var(--hut-shadow);
+}
+
+[data-theme="valentines"] .hut-card {
+    border-radius: 24px;
+    border: 1.5px solid #F9B8C9;
+}
+
+[data-theme="midnight"] .hut-card {
+    border: 1px solid #2C3B66;
+    box-shadow: 0 0 22px rgba(99, 102, 241, 0.1), var(--hut-shadow);
+}
+
 * { box-sizing: border-box; }
 
 html, body {

@@ -335,6 +335,80 @@ public static class DemoDataFactory
                     ImageUrl = "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1400&q=80",
                     TakenAt = today.AddDays(-10)
                 }
+            ],
+            SmartDevices =
+            [
+                new SmartDevice
+                {
+                    HouseholdId = household.Id,
+                    Name = "Kitchen Ceiling Lights",
+                    RoomName = "Kitchen",
+                    DeviceType = SmartDeviceType.LightSwitch,
+                    Provider = SmartDeviceProvider.TapoDirect,
+                    Model = "Tapo S500D",
+                    LocalIpAddress = "192.168.1.101",
+                    IsOn = true,
+                    BrightnessPercent = 90
+                },
+                new SmartDevice
+                {
+                    HouseholdId = household.Id,
+                    Name = "Living Room Floor Lamp",
+                    RoomName = "Living Room",
+                    DeviceType = SmartDeviceType.LightBulb,
+                    Provider = SmartDeviceProvider.TapoDirect,
+                    Model = "Tapo L530E",
+                    LocalIpAddress = "192.168.1.102",
+                    IsOn = true,
+                    BrightnessPercent = 65
+                },
+                new SmartDevice
+                {
+                    HouseholdId = household.Id,
+                    Name = "Coffee Machine Plug",
+                    RoomName = "Kitchen",
+                    DeviceType = SmartDeviceType.SmartPlug,
+                    Provider = SmartDeviceProvider.TapoDirect,
+                    Model = "Tapo P110",
+                    LocalIpAddress = "192.168.1.103",
+                    IsOn = false
+                },
+                new SmartDevice
+                {
+                    HouseholdId = household.Id,
+                    Name = "Hallway Lamp",
+                    RoomName = "Hallway",
+                    DeviceType = SmartDeviceType.LightBulb,
+                    Provider = SmartDeviceProvider.HomeAssistant,
+                    Model = "HA Light",
+                    ExternalEntityId = "light.hallway_lamp",
+                    IsOn = false,
+                    BrightnessPercent = 50
+                },
+                new SmartDevice
+                {
+                    HouseholdId = household.Id,
+                    Name = "Front Door Camera",
+                    RoomName = "Outdoor",
+                    DeviceType = SmartDeviceType.Camera,
+                    Provider = SmartDeviceProvider.TapoDirect,
+                    Model = "Tapo C310",
+                    LocalIpAddress = "192.168.1.110",
+                    IsOn = true,
+                    StreamOrSnapshotUrl = "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=900&q=80"
+                },
+                new SmartDevice
+                {
+                    HouseholdId = household.Id,
+                    Name = "Garden & Patio Camera",
+                    RoomName = "Outdoor",
+                    DeviceType = SmartDeviceType.Camera,
+                    Provider = SmartDeviceProvider.TapoDirect,
+                    Model = "Tapo C210",
+                    LocalIpAddress = "192.168.1.111",
+                    IsOn = true,
+                    StreamOrSnapshotUrl = "https://images.unsplash.com/photo-1558036117-15d82a90b9b1?auto=format&fit=crop&w=900&q=80"
+                }
             ]
         };
     }

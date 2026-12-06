@@ -72,7 +72,7 @@
                 </div>
 
                 <div class="hut-field" style="margin-top: 22px;">
-                    <label>✨ Seasonal Themes (With Animated Effects)</label>
+                    <label>✨ Seasonal &amp; Fantasy Themes (Custom Typography, Decorations &amp; Labels)</label>
                     <div class="hut-theme-grid">
                         @foreach (var theme in _seasonalThemes)
                         {
@@ -195,9 +195,38 @@
         else if (_section == "integrations")
         {
             <section class="hut-card">
-                <h2 class="hut-card-title" style="margin-bottom: 14px;">🔌 Calendar &amp; Photo Integrations</h2>
+                <h2 class="hut-card-title" style="margin-bottom: 14px;">🔌 Smart Home, Calendars &amp; Photos</h2>
 
-                <h3 style="margin: 0 0 10px; font-size: 1rem;">📸 Immich Photo Album</h3>
+                <h3 style="margin: 0 0 10px; font-size: 1rem;">🏠 Home Assistant (Lights, Switches, Tapo &amp; Cameras)</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="hut-field">
+                        <label>Home Assistant URL</label>
+                        <input class="hut-input" @bind="App.State.Settings.HomeAssistantUrl" placeholder="http://homeassistant.local:8123" />
+                    </div>
+                    <div class="hut-field">
+                        <label>Long-Lived Access Token</label>
+                        <input class="hut-input" type="password" @bind="App.State.Settings.HomeAssistantToken" placeholder="eyJhbGci..." />
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px;">
+                    <button type="button" class="hut-btn hut-btn-sm hut-btn-sage" @onclick="App.SyncHomeAssistantAsync">↻ Sync Home Assistant Devices</button>
+                    <a class="hut-btn hut-btn-sm" href="smarthome" style="text-decoration: none;">Open @App.ThemePack.SmartHomeLabel →</a>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(App.LastHomeAssistantStatus))
+                {
+                    <div class="hut-muted" style="margin-bottom: 14px;">@App.LastHomeAssistantStatus</div>
+                }
+
+                <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">🔌 TP-Link Tapo Direct (Bulbs, Switches, Plugs &amp; Cameras)</h3>
+                <div class="hut-field">
+                    <label>TP-Link Tapo Account Email (used by CasaOS Server KLAP bridge)</label>
+                    <input class="hut-input" @bind="App.State.Settings.TapoAccountEmail" placeholder="you@example.com" />
+                </div>
+                <p class="hut-muted" style="margin-top: 0; margin-bottom: 18px;">
+                    Tip: You can link Tapo devices into Home Assistant today, or connect them directly over your local LAN once <strong>TheHut.Server</strong> is deployed on CasaOS.
+                </p>
+
+                <h3 style="margin: 0 0 10px; font-size: 1rem; padding-top: 14px; border-top: 1px solid var(--hut-border);">📸 Immich Photo Album</h3>
                 <div class="hut-field">
                     <label>Immich Server URL</label>
                     <input class="hut-input" @bind="App.State.Settings.ImmichServerUrl" placeholder="http://immich.local:2283" />
@@ -268,12 +297,13 @@
 
     private static readonly ThemeOption[] _seasonalThemes =
     [
-        new(HutThemeMode.Christmas, "🎄 Christmas", "Snow, Santa & fairy lights", "#10231B", "#D63A3A", "#3FA36C"),
+        new(HutThemeMode.Wizarding, "🦉 Wizarding", "Parchment, Owlery & Marauder's Map", "#EFE5CE", "#740001", "#1A472A"),
+        new(HutThemeMode.Christmas, "🎄 Christmas", "Pixel snow, Santa & fairy lights", "#10231B", "#D63A3A", "#3FA36C"),
         new(HutThemeMode.Halloween, "🎃 Halloween", "Bats, ghosts & pumpkins", "#161021", "#F97316", "#84CC16"),
         new(HutThemeMode.Easter, "🐣 Easter", "Bunnies, eggs & blossoms", "#F9FBF2", "#EC7FA9", "#67B99A"),
-        new(HutThemeMode.Valentines, "💘 Valentine's", "Floating love hearts", "#FFF2F5", "#E11D48", "#EC4899"),
+        new(HutThemeMode.Valentines, "💘 Valentine's", "Roses, teddy & love notes", "#FFF2F5", "#E11D48", "#EC4899"),
         new(HutThemeMode.Summer, "☀️ Summer", "Sun, palms & beach vibes", "#F0FAFF", "#F59E0B", "#06B6D4"),
-        new(HutThemeMode.Autumn, "🍂 Autumn", "Falling maple leaves", "#FBF4EB", "#C85A17", "#6E8B3D")
+        new(HutThemeMode.Autumn, "🍂 Autumn", "Falling leaves & woodland fox", "#FBF4EB", "#C85A17", "#6E8B3D")
     ];
 
     private string _section = "appearance";

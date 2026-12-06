@@ -24,6 +24,8 @@ public class HutAppState : IAsyncDisposable
     public bool IsStandaloneMode => _store.IsStandaloneMode;
     public DateTime? LastPollAtLocal { get; private set; }
     public string? LastImmichStatus { get; private set; }
+    public string? LastHomeAssistantStatus { get; private set; }
+    public HutThemePack ThemePack => ThemePackProvider.Get(State.Settings.Theme);
 
     public event Action? Changed;
 
@@ -40,6 +42,11 @@ public class HutAppState : IAsyncDisposable
         if (IsInitialized) return;
 
         State = await _store.GetSnapshotAsync();
+        if (State.SmartDevices.Count == 0)
+        {
+            State.SmartDevices = TheHut.Shared.Services.DemoDataFactory.CreateDemoSnapshot().SmartDevices;
+            await _store.SaveSnapshotAsync(State);
+        }
         IsInitialized = true;
 
         await ApplyThemeAndDeviceSettingsAsync();
@@ -207,6 +214,115 @@ public class HutAppState : IAsyncDisposable
             }
         }
         await SaveAsync();
+    }
+
+    public async Task ToggleSmartDeviceAsync(SmartDevice device)
+    {
+        device.IsOn = !device.IsOn;
+        await SaveAsync();
+
+        if (device.Provider == SmartDeviceProvider.HomeAssistant
+            && !string.IsNullOrWhiteSpace(State.Settings.HomeAssistantUrl)
+            && !string.IsNullOrWhiteSpace(State.Settings.HomeAssistantToken)
+            && !string.IsNullOrWhiteSpace(device.ExternalEntityId))
+        {
+            try
+            {
+                var domain = device.ExternalEntityId.Split('.')[0];
+                var service = device.IsOn ? "turn_on" : "turn_off";
+                var baseUrl = State.Settings.HomeAssistantUrl.TrimEnd('/');
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/api/services/{domain}/{service}");
+                req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", State.Settings.HomeAssistantToken);
+                req.Content = JsonContent.Create(new { entity_id = device.ExternalEntityId });
+                var resp = await _http.SendAsync(req);
+                LastHomeAssistantStatus = resp.IsSuccessStatusCode
+                    ? $"Toggled {device.Name} via Home Assistant."
+                    : $"Home Assistant returned {(int)resp.StatusCode}.";
+            }
+            catch (Exception ex)
+            {
+                LastHomeAssistantStatus = $"HA direct toggle failed (check HA CORS or connect CasaOS server): {ex.Message}";
+            }
+            NotifyChanged();
+        }
+    }
+
+    public async Task SetSmartDeviceBrightnessAsync(SmartDevice device, int brightness)
+    {
+        device.BrightnessPercent = Math.Clamp(brightness, 1, 100);
+        device.IsOn = true;
+        await SaveAsync();
+    }
+
+    public async Task SyncHomeAssistantAsync()
+    {
+        if (string.IsNullOrWhiteSpace(State.Settings.HomeAssistantUrl) ||
+            string.IsNullOrWhiteSpace(State.Settings.HomeAssistantToken))
+        {
+            LastHomeAssistantStatus = "Enter your Home Assistant URL and Long-Lived Access Token first.";
+            NotifyChanged();
+            return;
+        }
+
+        try
+        {
+            var baseUrl = State.Settings.HomeAssistantUrl.TrimEnd('/');
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/api/states");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", State.Settings.HomeAssistantToken);
+            using var resp = await _http.SendAsync(req);
+            if (!resp.IsSuccessStatusCode)
+            {
+                LastHomeAssistantStatus = $"Home Assistant returned {(int)resp.StatusCode} (check token / CORS).";
+                NotifyChanged();
+                return;
+            }
+
+            using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync());
+            State.SmartDevices.RemoveAll(d => d.Provider == SmartDeviceProvider.HomeAssistant);
+            var added = 0;
+
+            foreach (var entity in doc.RootElement.EnumerateArray())
+            {
+                var entityId = entity.GetProperty("entity_id").GetString() ?? string.Empty;
+                var state = entity.GetProperty("state").GetString() ?? "off";
+                var attrs = entity.GetProperty("attributes");
+                var friendly = attrs.TryGetProperty("friendly_name", out var fn) ? fn.GetString() ?? entityId : entityId;
+
+                SmartDeviceType? type = entityId.Split('.')[0] switch
+                {
+                    "light" => SmartDeviceType.LightBulb,
+                    "switch" => SmartDeviceType.LightSwitch,
+                    "camera" => SmartDeviceType.Camera,
+                    _ => null
+                };
+                if (type is null) continue;
+
+                State.SmartDevices.Add(new SmartDevice
+                {
+                    HouseholdId = State.Household.Id,
+                    Name = friendly,
+                    RoomName = "Home Assistant",
+                    DeviceType = type.Value,
+                    Provider = SmartDeviceProvider.HomeAssistant,
+                    Model = "Home Assistant",
+                    ExternalEntityId = entityId,
+                    IsOn = state is "on" or "streaming" or "idle",
+                    StreamOrSnapshotUrl = type == SmartDeviceType.Camera && attrs.TryGetProperty("entity_picture", out var pic)
+                        ? $"{baseUrl}{pic.GetString()}"
+                        : null
+                });
+                added++;
+                if (added >= 40) break;
+            }
+
+            LastHomeAssistantStatus = $"Synced {added} Home Assistant devices.";
+            await SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            LastHomeAssistantStatus = $"Home Assistant fetch failed (enable cors_allowed_origins in HA or use CasaOS server): {ex.Message}";
+            NotifyChanged();
+        }
     }
 
     public async Task RefreshExternalDataAsync()

@@ -148,6 +148,27 @@ try {
     await page.waitForSelector('img[alt="Family Doodle"]');
   });
 
+  await test('Smart Home (Tapo & Home Assistant): Toggle lights, open camera fullscreen & add device', async () => {
+    await page.locator('.hut-rail a[href="smarthome"]').click();
+    await page.waitForSelector('text=Kitchen Ceiling Lights');
+
+    const toggleBtn = page.getByRole('button', { name: 'Toggle Kitchen Ceiling Lights' });
+    const prev = await toggleBtn.getAttribute('aria-pressed');
+    await toggleBtn.click();
+    assert.notEqual(await toggleBtn.getAttribute('aria-pressed'), prev, 'Smart light toggle did not flip state');
+
+    await page.getByRole('button', { name: '📹 Cameras' }).click();
+    await page.locator('img[alt="Front Door Camera"]').click();
+    await page.waitForSelector('button:has-text("✕ Close")');
+    await page.getByRole('button', { name: '✕ Close' }).click();
+
+    await page.getByRole('button', { name: '+ Add Device' }).click();
+    await page.getByPlaceholder('e.g. Porch Tapo Light').fill('Playwright Tapo Strip');
+    await page.getByRole('button', { name: 'Add Device', exact: true }).click();
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await page.waitForSelector('text=Playwright Tapo Strip');
+  });
+
   await test('Photos & Screensaver: Opens fullscreen photo frame and wakes on click', async () => {
     await page.locator('.hut-rail a[href="photos"]').click();
     await page.waitForSelector('text=Family Photos & Screensaver');
@@ -180,6 +201,7 @@ try {
     }
 
     const seasonalThemes = [
+      ['Wizarding', 'wizarding'],
       ['Christmas', 'christmas'],
       ['Halloween', 'halloween'],
       ['Easter', 'easter'],
@@ -212,6 +234,11 @@ try {
       }
     }
 
+    // Verify Wizarding theme transforms nav labels (Marauder's Map, Owlery, Time-Turner)
+    await page.locator('.hut-theme-card', { hasText: 'Wizarding' }).click();
+    await page.waitForSelector('.hut-rail:has-text("Marauder\'s Map")');
+    await page.waitForSelector('.hut-rail:has-text("The Owlery")');
+
     // Verify Christmas fairy lights render
     await page.locator('.hut-theme-card', { hasText: 'Christmas' }).click();
     assert.equal(await page.locator('.hut-christmas-lights .hut-bulb').count(), 18, 'Christmas fairy lights missing');
@@ -240,7 +267,7 @@ try {
 
   await test('Responsive layout: Mobile (390x844) shows bottom nav & zero horizontal overflow across all 7 pages', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const routes = ['', 'calendar', 'chores', 'meals', 'corkboard', 'photos', 'settings'];
+    const routes = ['', 'calendar', 'chores', 'meals', 'corkboard', 'smarthome', 'photos', 'settings'];
     for (const r of routes) {
       await page.goto(`${BASE_URL}/${r}`, { waitUntil: 'networkidle' });
       await page.waitForSelector('.hut-shell', { timeout: 15000 });

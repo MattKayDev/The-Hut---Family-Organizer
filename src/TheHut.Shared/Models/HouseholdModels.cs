@@ -11,8 +11,12 @@ public enum PhotoSourceProvider { Demo, LocalUpload, Immich, GooglePhotos }
 public enum HutThemeMode
 {
     Warm, Light, Dark, Forest, Ocean, Lavender, Midnight, Sunset,
-    Christmas, Halloween, Easter, Valentines, Summer, Autumn
+    Christmas, Halloween, Easter, Valentines, Summer, Autumn,
+    Wizarding
 }
+
+public enum SmartDeviceType { LightBulb, LightSwitch, SmartPlug, Camera, Thermostat }
+public enum SmartDeviceProvider { Demo, TapoDirect, HomeAssistant }
 
 public class Household
 {
@@ -158,6 +162,23 @@ public class WeatherSnapshot
     public DateTime UpdatedAtLocal { get; set; } = DateTime.Now;
 }
 
+public class SmartDevice
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid HouseholdId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string RoomName { get; set; } = "Living Room";
+    public SmartDeviceType DeviceType { get; set; } = SmartDeviceType.LightBulb;
+    public SmartDeviceProvider Provider { get; set; } = SmartDeviceProvider.Demo;
+    public string? Model { get; set; }
+    public string? ExternalEntityId { get; set; }
+    public string? LocalIpAddress { get; set; }
+    public bool IsOn { get; set; }
+    public int BrightnessPercent { get; set; } = 80;
+    public string? StreamOrSnapshotUrl { get; set; }
+    public bool IsOnline { get; set; } = true;
+}
+
 public class HutSettings
 {
     public string HouseholdName { get; set; } = "The Hut";
@@ -174,6 +195,9 @@ public class HutSettings
     public string? ImmichServerUrl { get; set; }
     public string? ImmichApiKey { get; set; }
     public string? ImmichAlbumId { get; set; }
+    public string? HomeAssistantUrl { get; set; }
+    public string? HomeAssistantToken { get; set; }
+    public string? TapoAccountEmail { get; set; }
     public string? ServerUrl { get; set; }
     public string? ParentPin { get; set; } = "1234";
     public bool IsDemoMode { get; set; } = true;
@@ -193,4 +217,5 @@ public class HutStateSnapshot
     public List<SharedListItem> ListItems { get; set; } = [];
     public List<CorkboardNote> Notes { get; set; } = [];
     public List<PhotoItem> Photos { get; set; } = [];
+    public List<SmartDevice> SmartDevices { get; set; } = [];
 }

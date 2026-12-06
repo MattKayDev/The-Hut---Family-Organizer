@@ -78,6 +78,13 @@
             <div class="hut-seasonal-perch hut-perch-bl">🍉🕶️</div>
             <div class="hut-seasonal-perch hut-perch-br">🌴🏖️</div>
         }
+        else if (theme == HutThemeMode.Wizarding)
+        {
+            <div class="hut-seasonal-perch hut-perch-tr">🕯️✨</div>
+            <div class="hut-seasonal-perch hut-perch-tl">⚡</div>
+            <div class="hut-seasonal-perch hut-perch-bl">🧹📜</div>
+            <div class="hut-seasonal-perch hut-perch-br">🦉🏰</div>
+        }
     </div>
 }
 
@@ -93,7 +100,8 @@
         HutThemeMode.Easter or
         HutThemeMode.Valentines or
         HutThemeMode.Summer or
-        HutThemeMode.Autumn;
+        HutThemeMode.Autumn or
+        HutThemeMode.Wizarding;
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
     public void Dispose() => App.Changed -= OnChanged;

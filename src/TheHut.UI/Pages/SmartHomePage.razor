@@ -1,0 +1,256 @@
+@page "/smarthome"
+@implements IDisposable
+@inject HutAppState App
+
+<div class="hut-card-header" style="margin-bottom: 14px;">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <h1 class="hut-card-title" style="font-size: 1.45rem;">
+            @(App.State.Settings.Theme == HutThemeMode.Wizarding ? "🗺️" : "💡") @App.ThemePack.SmartHomeLabel
+        </h1>
+        <div class="hut-tabs">
+            <button type="button" class="hut-tab @(_tab == "all" ? "active" : "")" @onclick='() => _tab = "all"'>All</button>
+            <button type="button" class="hut-tab @(_tab == "controls" ? "active" : "")" @onclick='() => _tab = "controls"'>💡 Lights &amp; Plugs</button>
+            <button type="button" class="hut-tab @(_tab == "cameras" ? "active" : "")" @onclick='() => _tab = "cameras"'>📹 Cameras</button>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        @if (!string.IsNullOrWhiteSpace(App.State.Settings.HomeAssistantUrl))
+        {
+            <button type="button" class="hut-btn hut-btn-sm" @onclick="App.SyncHomeAssistantAsync">↻ Sync HA</button>
+        }
+        <button type="button" class="hut-btn hut-btn-primary" @onclick="OpenAddDeviceModal">+ Add Device</button>
+    </div>
+</div>
+
+@if (App.IsStandaloneMode)
+{
+    <div class="hut-banner">
+        <div>
+            <strong>TP-Link Tapo &amp; Home Assistant:</strong> You can test all controls below right now.
+            <strong>Home Assistant</strong> works directly when CORS is enabled; direct local <strong>TP-Link Tapo</strong> (KLAP protocol + RTSP camera streams) will connect seamlessly once we deploy <strong>TheHut.Server</strong> on your CasaOS server.
+        </div>
+        <a class="hut-btn hut-btn-sm" href="settings" style="text-decoration: none;">Configure</a>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(App.LastHomeAssistantStatus))
+{
+    <div class="hut-muted" style="margin-bottom: 12px;">@App.LastHomeAssistantStatus</div>
+}
+
+@if (_tab is "all" or "controls")
+{
+    var controls = App.State.SmartDevices
+        .Where(d => d.DeviceType != SmartDeviceType.Camera)
+        .GroupBy(d => d.RoomName)
+        .OrderBy(g => g.Key)
+        .ToList();
+
+    <div class="hut-grid-auto" style="margin-bottom: 20px;">
+        @foreach (var group in controls)
+        {
+            <section class="hut-card">
+                <div class="hut-card-header">
+                    <h2 class="hut-card-title">🏠 @group.Key</h2>
+                    <span class="hut-badge">@group.Count(d => d.IsOn) / @group.Count() on</span>
+                </div>
+
+                @foreach (var device in group)
+                {
+                    <div class="hut-row-item" style="flex-direction: column; align-items: stretch; border-left-color: @(device.IsOn ? "var(--hut-amber)" : "var(--hut-border)");">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <span style="font-size: 1.45rem;">@GetDeviceIcon(device)</span>
+                                <div>
+                                    <div style="font-weight: 800;">@device.Name</div>
+                                    <div class="hut-muted" style="font-size: 0.78rem;">
+                                        @(device.Model ?? device.DeviceType.ToString()) · @device.Provider
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button"
+                                    class="hut-btn hut-btn-sm @(device.IsOn ? "hut-btn-primary" : "")"
+                                    aria-pressed="@device.IsOn.ToString().ToLowerInvariant()"
+                                    aria-label="Toggle @device.Name"
+                                    @onclick="() => App.ToggleSmartDeviceAsync(device)">
+                                @(device.IsOn ? "ON" : "OFF")
+                            </button>
+                        </div>
+
+                        @if (device.DeviceType is SmartDeviceType.LightBulb or SmartDeviceType.LightSwitch && device.IsOn)
+                        {
+                            <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+                                <span class="hut-muted" style="font-size: 0.78rem; min-width: 72px;">Brightness</span>
+                                <input type="range" min="10" max="100" value="@device.BrightnessPercent"
+                                       style="flex: 1; accent-color: var(--hut-accent);"
+                                       @onchange="e => OnBrightnessChangedAsync(device, e)" />
+                                <span class="hut-badge">@device.BrightnessPercent%</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    </div>
+}
+
+@if (_tab is "all" or "cameras")
+{
+    var cameras = App.State.SmartDevices.Where(d => d.DeviceType == SmartDeviceType.Camera).ToList();
+    @if (cameras.Count > 0)
+    {
+        <h2 class="hut-card-title" style="margin: 6px 0 12px;">📹 Security &amp; Doorbell Cameras</h2>
+        <div class="hut-grid-2">
+            @foreach (var cam in cameras)
+            {
+                <section class="hut-card" style="padding: 14px;">
+                    <div class="hut-card-header" style="margin-bottom: 10px;">
+                        <div>
+                            <div style="font-weight: 800;">📹 @cam.Name</div>
+                            <div class="hut-muted" style="font-size: 0.78rem;">@cam.RoomName · @(cam.Model ?? "Camera") · @(cam.LocalIpAddress ?? cam.ExternalEntityId)</div>
+                        </div>
+                        <span class="hut-badge" style="background: color-mix(in srgb, var(--hut-sage) 22%, transparent); color: var(--hut-sage);">● LIVE</span>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(cam.StreamOrSnapshotUrl))
+                    {
+                        <img src="@cam.StreamOrSnapshotUrl" alt="@cam.Name"
+                             style="width: 100%; height: 220px; object-fit: cover; border-radius: 12px; cursor: pointer;"
+                             @onclick="() => _fullscreenCam = cam" />
+                    }
+                    else
+                    {
+                        <div style="height: 180px; border-radius: 12px; background: var(--hut-bg); display: grid; place-items: center;" class="hut-muted">
+                            Camera stream ready via CasaOS RTSP proxy
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    }
+}
+
+@if (_fullscreenCam is not null)
+{
+    <div class="hut-modal-backdrop" @onclick="() => _fullscreenCam = null">
+        <div class="hut-modal" style="max-width: 820px;" @onclick:stopPropagation="true">
+            <div class="hut-card-header">
+                <h2 class="hut-card-title">📹 @_fullscreenCam.Name</h2>
+                <button type="button" class="hut-btn hut-btn-sm" @onclick="() => _fullscreenCam = null">✕ Close</button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_fullscreenCam.StreamOrSnapshotUrl))
+            {
+                <img src="@_fullscreenCam.StreamOrSnapshotUrl" alt="@_fullscreenCam.Name" style="width: 100%; border-radius: 14px;" />
+            }
+        </div>
+    </div>
+}
+
+@if (_showAddModal)
+{
+    <div class="hut-modal-backdrop" @onclick="() => _showAddModal = false">
+        <div class="hut-modal" @onclick:stopPropagation="true">
+            <h2 class="hut-card-title" style="margin-bottom: 14px;">Add Smart Device (Tapo / Home Assistant)</h2>
+
+            <div class="hut-field">
+                <label>Device Name</label>
+                <input class="hut-input" @bind="_newDevice.Name" placeholder="e.g. Porch Tapo Light" />
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Room</label>
+                    <input class="hut-input" @bind="_newDevice.RoomName" placeholder="Living Room" />
+                </div>
+                <div class="hut-field">
+                    <label>Type</label>
+                    <select class="hut-select" @bind="_newDevice.DeviceType">
+                        @foreach (var t in Enum.GetValues<SmartDeviceType>())
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="hut-field">
+                    <label>Provider</label>
+                    <select class="hut-select" @bind="_newDevice.Provider">
+                        <option value="@SmartDeviceProvider.TapoDirect">TP-Link Tapo (Local)</option>
+                        <option value="@SmartDeviceProvider.HomeAssistant">Home Assistant</option>
+                    </select>
+                </div>
+                <div class="hut-field">
+                    <label>Model (optional)</label>
+                    <input class="hut-input" @bind="_newDevice.Model" placeholder="e.g. Tapo L530E / C310" />
+                </div>
+            </div>
+
+            <div class="hut-field">
+                <label>@(_newDevice.Provider == SmartDeviceProvider.HomeAssistant ? "HA Entity ID (e.g. light.kitchen)" : "Local IP Address (e.g. 192.168.1.120)")</label>
+                @if (_newDevice.Provider == SmartDeviceProvider.HomeAssistant)
+                {
+                    <input class="hut-input" @bind="_newDevice.ExternalEntityId" placeholder="light.kitchen" />
+                }
+                else
+                {
+                    <input class="hut-input" @bind="_newDevice.LocalIpAddress" placeholder="192.168.1.120" />
+                }
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;">
+                <button type="button" class="hut-btn" @onclick="() => _showAddModal = false">Cancel</button>
+                <button type="button" class="hut-btn hut-btn-primary" @onclick="SaveNewDeviceAsync">Add Device</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string _tab = "all";
+    private SmartDevice? _fullscreenCam;
+    private bool _showAddModal;
+    private SmartDevice _newDevice = new();
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void OpenAddDeviceModal()
+    {
+        _newDevice = new SmartDevice
+        {
+            HouseholdId = App.State.Household.Id,
+            RoomName = "Living Room",
+            Provider = SmartDeviceProvider.TapoDirect
+        };
+        _showAddModal = true;
+    }
+
+    private async Task SaveNewDeviceAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newDevice.Name)) return;
+        App.State.SmartDevices.Add(_newDevice);
+        await App.SaveAsync();
+        _showAddModal = false;
+    }
+
+    private async Task OnBrightnessChangedAsync(SmartDevice device, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var val))
+            await App.SetSmartDeviceBrightnessAsync(device, val);
+    }
+
+    private static string GetDeviceIcon(SmartDevice d) => d.DeviceType switch
+    {
+        SmartDeviceType.LightBulb => d.IsOn ? "💡" : "🔌",
+        SmartDeviceType.LightSwitch => d.IsOn ? "🔆" : "🔘",
+        SmartDeviceType.SmartPlug => d.IsOn ? "⚡" : "🔌",
+        SmartDeviceType.Camera => "📹",
+        SmartDeviceType.Thermostat => "🌡️",
+        _ => "📱"
+    };
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => App.Changed -= OnChanged;
+}
