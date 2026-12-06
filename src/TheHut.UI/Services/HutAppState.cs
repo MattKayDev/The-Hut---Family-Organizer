@@ -99,8 +99,9 @@ public class HutAppState : IAsyncDisposable
 
     public async Task SaveAsync()
     {
-        await _store.SaveSnapshotAsync(State);
+        NotifyChanged();
         await ApplyThemeAndDeviceSettingsAsync();
+        await _store.SaveSnapshotAsync(State);
         NotifyChanged();
     }
 

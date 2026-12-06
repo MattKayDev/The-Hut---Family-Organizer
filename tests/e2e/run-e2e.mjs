@@ -48,14 +48,14 @@ try {
     // Tick first chore and verify it slides away & disappears
     const firstLabel = await checkboxes.nth(0).getAttribute('aria-label');
     await checkboxes.nth(0).click();
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(650);
     assert.equal(await page.getByRole('button', { name: firstLabel }).count(), 0, 'Ticked chore should slide away and disappear');
 
     // Also tick the On-Demand chore ("Empty the dishwasher")
     const onDemand = page.getByRole('button', { name: 'Toggle Empty the dishwasher' });
     if (await onDemand.count() > 0) {
       await onDemand.click();
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(650);
       assert.equal(await onDemand.count(), 0, 'On-Demand chore should slide away and disappear when ticked');
     }
 

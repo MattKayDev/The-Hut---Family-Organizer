@@ -26,6 +26,7 @@ public class HybridAutoDataStore : IHutDataStore, IAsyncDisposable
     private bool _useServer;
     private HutStateSnapshot? _serverCache;
     private HubConnection? _hub;
+    private DateTime _lastLocalSaveUtc = DateTime.MinValue;
 
     public HybridAutoDataStore(HttpClient http, IJSRuntime js)
     {
@@ -80,6 +81,7 @@ public class HybridAutoDataStore : IHutDataStore, IAsyncDisposable
 
             _hub.On("SnapshotUpdated", async () =>
             {
+                if ((DateTime.UtcNow - _lastLocalSaveUtc).TotalMilliseconds < 800) return;
                 try
                 {
                     var fresh = await _http.GetFromJsonAsync<HutStateSnapshot>("api/household/snapshot", _jsonOptions);
@@ -122,6 +124,7 @@ public class HybridAutoDataStore : IHutDataStore, IAsyncDisposable
         }
 
         _serverCache = snapshot;
+        _lastLocalSaveUtc = DateTime.UtcNow;
         await _http.PutAsJsonAsync("api/household/snapshot", snapshot, _jsonOptions);
         OnStateChanged?.Invoke();
     }

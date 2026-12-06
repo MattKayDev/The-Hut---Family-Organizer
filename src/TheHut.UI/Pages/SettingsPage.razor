@@ -442,6 +442,17 @@ else
         {
             <div style="display: flex; flex-direction: column; gap: 18px;">
                 <section class="hut-card">
+                    <h2 class="hut-card-title" style="margin-bottom: 10px;">🏠 CasaOS / Home Server Connection</h2>
+                    <p class="hut-muted" style="margin-top: 0;">
+                        Point the Android tablet app (or standalone client) to your CasaOS server for live SignalR multi-device sync (e.g. <code>http://192.168.0.102:8088</code>). Leave blank for Standalone mode.
+                    </p>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <input class="hut-input" style="flex: 1 1 240px;" @bind="App.State.Settings.ServerUrl" placeholder="http://192.168.0.102:8088" />
+                        <button type="button" class="hut-btn hut-btn-primary" @onclick="SaveSettingsAsync">Save &amp; Connect</button>
+                    </div>
+                </section>
+
+                <section class="hut-card">
                     <h2 class="hut-card-title" style="margin-bottom: 10px;">🔄 App Updates (No Clearing Cookies Needed)</h2>
                     <p class="hut-muted" style="margin-top: 0;">
                         Check for the latest version of The Hut or refresh the offline app cache without losing any of your family data, chores, events, or settings.
