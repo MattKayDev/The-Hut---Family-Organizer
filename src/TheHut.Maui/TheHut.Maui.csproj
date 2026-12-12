@@ -21,11 +21,11 @@
         <ApplicationId>com.mattkaydev.thehut</ApplicationId>
 
         <!-- Versions -->
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
         <ApplicationVersion>1</ApplicationVersion>
 
-        <!-- Output APK directly for easy tablet sideloading -->
-        <AndroidPackageFormat Condition="'$(TargetFramework)' == 'net10.0-android'">apk</AndroidPackageFormat>
+        <!-- Default to APK for sideloading; Play Store workflow overrides with -p:AndroidPackageFormat=aab -->
+        <AndroidPackageFormat Condition="'$(TargetFramework)' == 'net10.0-android' and '$(AndroidPackageFormat)' == ''">apk</AndroidPackageFormat>
 
         <WindowsPackageType>None</WindowsPackageType>
 

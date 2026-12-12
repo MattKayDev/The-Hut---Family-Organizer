@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — The Hut - Family Organizer</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #FAF6F0; color: #2C2420; margin: 0; padding: 32px 20px; line-height: 1.65; }
+    main { max-width: 760px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E8DDD0; border-radius: 18px; padding: 32px; box-shadow: 0 4px 18px rgba(44,36,32,0.06); }
+    h1 { margin-top: 0; color: #2C2420; }
+    h2 { margin-top: 24px; color: #D97757; font-size: 1.15rem; }
+    a { color: #D97757; }
+    .meta { color: #786A60; font-size: 0.9rem; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🏡 Privacy Policy — The Hut: Family Organizer</h1>
+    <div class="meta">Effective Date: December 2026 · Developer: MattKayDev</div>
+
+    <p><strong>The Hut - Family Organizer</strong> is an open-source, local-first family dashboard application. We respect your family's privacy and do not operate central tracking servers, sell personal data, or display third-party advertisements.</p>
+
+    <h2>1. Data Stored Locally or on Your Own Server</h2>
+    <p>All household data you enter into The Hut — including family member names, PINs, calendar events, chores, meal plans, grocery lists, corkboard notes, drawings, and uploaded photos — is stored strictly:</p>
+    <ul>
+      <li><strong>Standalone Mode:</strong> Locally on your device (browser storage or Android app storage).</li>
+      <li><strong>Self-Hosted Server Mode:</strong> In your own SQLite database on the home server (such as CasaOS or Raspberry Pi) that you configure.</li>
+    </ul>
+    <p>The developer has zero access to your household data.</p>
+
+    <h2>2. Optional Third-Party Services You Configure</h2>
+    <p>The Hut only communicates with external services when you explicitly enable or configure them:</p>
+    <ul>
+      <li><strong>Open-Meteo Weather API:</strong> Sends only the latitude and longitude you configure in Settings to fetch local weather forecasts.</li>
+      <li><strong>Google Gemini API (Optional):</strong> If you enter your own Gemini API key for Magic Import or the Family Assistant, your prompt (and optional flyer photo) is sent directly from your device to Google's Gemini API under Google's terms. Private PIN-locked Gift Vault entries are never included in AI context.</li>
+      <li><strong>Immich / Home Assistant / Local Ollama (Optional):</strong> Connects only to the server URLs and credentials you enter yourself.</li>
+    </ul>
+
+    <h2>3. Children's Privacy</h2>
+    <p>The Hut includes an optional <strong>Kids Mode</strong> designed to help children learn daily chores and routines on a shared family tablet. No data is collected, transmitted, or shared with third parties from Kids Mode, and exiting Kids Mode or changing Settings is protected by a Parent / Hut Owner PIN.</p>
+
+    <h2>4. Data Deletion &amp; Portability</h2>
+    <p>You can export all of your data as JSON or wipe/reset it at any time from <strong>Settings → Updates &amp; Backup</strong>, or by uninstalling the app.</p>
+
+    <h2>5. Contact</h2>
+    <p>If you have questions about this Privacy Policy, please open an issue on the open-source repository: <a href="https://github.com/MattKayDev/The-Hut---Family-Organizer">github.com/MattKayDev/The-Hut---Family-Organizer</a>.</p>
+  </main>
+</body>
+</html>

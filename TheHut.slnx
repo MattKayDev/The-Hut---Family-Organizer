@@ -5,4 +5,7 @@
     <Project Path="src/TheHut.Shared/TheHut.Shared.csproj" />
     <Project Path="src/TheHut.UI/TheHut.UI.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TheHut.Core.Tests/TheHut.Core.Tests.csproj" />
+  </Folder>
 </Solution>
